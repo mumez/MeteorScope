@@ -1,0 +1,46 @@
+Class {
+	#name : 'MtInheritedVariableAccessAnalyzerTest',
+	#superclass : 'TestCase',
+	#category : 'MtMetrics-Tests',
+	#package : 'MtMetrics-Tests'
+}
+
+{ #category : 'tests' }
+MtInheritedVariableAccessAnalyzerTest >> testOwnVariableOnlyIsExcluded [
+	| result |
+	result := MtInheritedVariableAccessAnalyzer inheritedVariablesOf:
+		(MtInheritedVariableAnalyzerFixtureLeaf >> #accessOwnVarOnly).
+	self assert: result isEmpty
+]
+
+{ #category : 'tests' }
+MtInheritedVariableAccessAnalyzerTest >> testImmediateSuperclassVariable [
+	| result |
+	result := MtInheritedVariableAccessAnalyzer inheritedVariablesOf:
+		(MtInheritedVariableAnalyzerFixtureLeaf >> #accessImmediateSuperVar).
+	self assert: result equals: (Dictionary newFrom: { #superVarB -> 1 })
+]
+
+{ #category : 'tests' }
+MtInheritedVariableAccessAnalyzerTest >> testRootSuperclassVariable [
+	| result |
+	result := MtInheritedVariableAccessAnalyzer inheritedVariablesOf:
+		(MtInheritedVariableAnalyzerFixtureLeaf >> #accessRootSuperVarOnly).
+	self assert: result equals: (Dictionary newFrom: { #superVarA -> 2 })
+]
+
+{ #category : 'tests' }
+MtInheritedVariableAccessAnalyzerTest >> testBothInheritedVariablesExcludingOwnVariable [
+	| result |
+	result := MtInheritedVariableAccessAnalyzer inheritedVariablesOf:
+		(MtInheritedVariableAnalyzerFixtureLeaf >> #accessBothInheritedVars).
+	self assert: result equals: (Dictionary newFrom: { #superVarA -> 2. #superVarB -> 1 })
+]
+
+{ #category : 'tests' }
+MtInheritedVariableAccessAnalyzerTest >> testClassSideInheritedClassInstanceVariables [
+	| result |
+	result := MtInheritedVariableAccessAnalyzer inheritedVariablesOf:
+		(MtInheritedVariableAnalyzerFixtureLeaf class >> #accessBothInheritedClassVars).
+	self assert: result equals: (Dictionary newFrom: { #classVarA -> 2. #classVarB -> 1 })
+]
