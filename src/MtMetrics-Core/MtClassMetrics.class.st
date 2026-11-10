@@ -1,9 +1,10 @@
 "
-I compute simple size metrics for a single class: how many methods it defines, and how many instance variables it declares.
+I compute simple size metrics for a single class: how many methods it defines, how many instance variables it declares, and how deep it sits in the inheritance chain.
 
 Responsibility:
 - Report the number of methods defined directly on a class (#numberOfMethods)
 - Report the number of instance variables declared directly on a class (#numberOfVariables)
+- Report how many superclasses stand above a class in its inheritance chain (#inheritanceDepth)
 
 Collaborators:
 - Behavior / Class: the subject being measured
@@ -12,11 +13,13 @@ Public API and Key Messages:
 - MtClassMetrics class >> on: aClass - creates a metrics instance for aClass
 - #numberOfMethods - number of locally defined methods (inherited methods are not counted)
 - #numberOfVariables - number of locally declared instance variables (inherited instance variables are not counted)
+- #inheritanceDepth - number of superclasses above the class, i.e. aClass allSuperclasses size
 
 Example:
   metrics := MtClassMetrics on: OrderedCollection.
   metrics numberOfMethods.
   metrics numberOfVariables.
+  metrics inheritanceDepth.
 
 A metaclass (for example, Point class) can also be passed to on:. Since a metaclass is itself a Behavior, #numberOfMethods then reports the number of class-side methods, and #numberOfVariables reports the number of class instance variables:
 
@@ -52,6 +55,11 @@ MtClassMetrics >> numberOfMethods [
 { #category : 'accessing' }
 MtClassMetrics >> numberOfVariables [
 	^ self targetClass instVarNames size
+]
+
+{ #category : 'accessing' }
+MtClassMetrics >> inheritanceDepth [
+	^ self targetClass allSuperclasses size
 ]
 
 { #category : 'accessing' }
