@@ -1,0 +1,88 @@
+# MtMetrics
+
+A small collection of Pharo code metrics: size, structure, and style measurements for classes and methods.
+
+## Requirements
+
+- Pharo 12+ (developed and tested on Pharo 14.0; not yet verified on earlier 12/13 images)
+
+## Loading
+
+The project uses a Metacello baseline (`BaselineOfMtMetrics`) and Tonel-formatted sources under `src/`.
+
+From a local checkout, load it with Metacello:
+
+```smalltalk
+Metacello new
+	baseline: 'MtMetrics';
+	repository: 'filetree://', '/path/to/mt-metrics/src';
+	load: 'all'.
+```
+
+Or import the packages directly into the image (e.g. via the `smalltalk-interop` MCP server's `import_package`, pointing at `src/`): `BaselineOfMtMetrics`, `MtMetrics-Core`, then `MtMetrics-Tests`.
+
+## Package structure
+
+| Package | Role |
+|---|---|
+| `BaselineOfMtMetrics` | Metacello baseline; defines the `Core`, `Tests`, `all`, and `default` groups |
+| `MtMetrics-Core` | The metrics implementation |
+| `MtMetrics-Tests` | SUnit tests and fixtures |
+
+## Metrics
+
+### MtClassMetrics
+
+Size and inheritance metrics for a single class (or metaclass).
+
+```smalltalk
+metrics := MtClassMetrics on: OrderedCollection.
+metrics numberOfMethods.     "methods defined directly on the class"
+metrics numberOfVariables.   "instance variables declared directly on the class"
+metrics inheritanceDepth.    "number of superclasses above the class"
+```
+
+Passing a metaclass (e.g. `Point class`) reports class-side method count and class instance variable count instead.
+
+### MtNestingDepthAnalyzer
+
+Maximum block-nesting depth of a method (`ifTrue:`, `whileTrue:`, `do:`, etc.).
+
+```smalltalk
+MtNestingDepthAnalyzer depthOf: (ClassA >> #methodA).
+```
+
+### MtLinesOfCodeAnalyzer
+
+Approximate lines of code for a method (delegates to Pharo's `CompiledMethod>>#linesOfCode`).
+
+```smalltalk
+MtLinesOfCodeAnalyzer linesOfCodeOf: (ClassA >> #methodA).
+```
+
+### MtIfTrueIfFalseAnalyzer
+
+Number of `ifTrue:ifFalse:` / `ifFalse:ifTrue:` sends in a method, including nested ones. One-way `ifTrue:`/`ifFalse:` sends are not counted.
+
+```smalltalk
+MtIfTrueIfFalseAnalyzer countOf: (ClassA >> #methodA).
+```
+
+### MtInheritedVariableAccessAnalyzer
+
+Instance variables a method directly accesses that are declared on an ancestor class (not on the method's own class), with how many levels up the chain each is declared.
+
+```smalltalk
+MtInheritedVariableAccessAnalyzer inheritedVariablesOf: (ClassA >> #methodA).
+"=> a Dictionary like {#superVarA -> 1. #superVarB -> 2}"
+```
+
+All of the above also work on class-side methods (e.g. `ClassA class >> #methodA`).
+
+## Running tests
+
+Via the `smalltalk-interop` MCP server: `run_package_test` with package name `MtMetrics-Tests`. Or, in the image, run each test class's suite, e.g.:
+
+```smalltalk
+MtClassMetricsTest suite run.
+```
