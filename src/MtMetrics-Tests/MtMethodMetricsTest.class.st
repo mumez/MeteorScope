@@ -20,6 +20,34 @@ MtMethodMetricsTest >> testLinesOfCodeOnClassSideMethod [
 ]
 
 { #category : 'tests' }
+MtMethodMetricsTest >> testNumberOfArguments [
+	| metrics |
+	metrics := MtMethodMetrics on: (MtLinesOfCodeFixture >> #fourLineMethod:).
+	self assert: metrics numberOfArguments equals: 1
+]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testNumberOfArgumentsWhenNone [
+	| metrics |
+	metrics := MtMethodMetrics on: (MtClassMetricsFixtureWithClassSideVariables class >> #x).
+	self assert: metrics numberOfArguments equals: 0
+]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testNumberOfTemporaryVariables [
+	| metrics |
+	metrics := MtMethodMetrics on: (MtLinesOfCodeFixture >> #fourLineMethod:).
+	self assert: metrics numberOfTemporaryVariables equals: 1
+]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testNumberOfTemporaryVariablesExcludesArguments [
+	| metrics |
+	metrics := MtMethodMetrics on: (MtLinesOfCodeFixture >> #twoLineMethod:).
+	self assert: metrics numberOfTemporaryVariables equals: 0
+]
+
+{ #category : 'tests' }
 MtMethodMetricsTest >> testNestingDepth [
 	| metrics |
 	metrics := MtMethodMetrics on: (MtNestingDepthAnalyzerFixture >> #twoLevelNesting:).

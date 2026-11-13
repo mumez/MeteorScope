@@ -3,17 +3,22 @@ I compute metrics for a single compiled method. Simple metrics are computed dire
 
 Responsibility:
 - Report the approximate lines of code of a method (#linesOfCode)
+- Report the number of arguments a method declares (#numberOfArguments)
+- Report the number of temporary variables a method declares, excluding arguments (#numberOfTemporaryVariables)
 - Report the maximum block-nesting depth of a method (#nestingDepth), delegating to MtNestingDepthAnalyzer
 - Report how many ifTrue:ifFalse: / ifFalse:ifTrue: sends a method makes (#numberOfIfTrueIfFalse), delegating to MtIfTrueIfFalseAnalyzer
 - Report which inherited instance variables a method directly accesses, and from how many levels up (#inheritedVariables), delegating to MtInheritedVariableAccessAnalyzer
 
 Collaborators:
-- CompiledMethod: the subject being measured
+- CompiledMethod: the subject being measured, supplying #numArgs and the AST via #ast
+- RBMethodNode: supplies #temporaries (declared temporary variables, excluding arguments)
 - MtNestingDepthAnalyzer, MtIfTrueIfFalseAnalyzer, MtInheritedVariableAccessAnalyzer: perform the AST-walking metrics on our behalf
 
 Public API and Key Messages:
 - MtMethodMetrics class >> on: aCompiledMethod - creates a metrics instance for aCompiledMethod
 - #linesOfCode - approximate lines of code, including comments, excluding blank lines
+- #numberOfArguments - number of arguments
+- #numberOfTemporaryVariables - number of declared temporary variables (| ... |), not counting arguments
 - #nestingDepth - maximum block-nesting depth
 - #numberOfIfTrueIfFalse - number of ifTrue:ifFalse: / ifFalse:ifTrue: sends, including nested ones
 - #inheritedVariables - a Dictionary mapping each inherited instance variable's name to its inheritance depth
@@ -21,6 +26,8 @@ Public API and Key Messages:
 Example:
   metrics := MtMethodMetrics on: (ClassA >> #methodA).
   metrics linesOfCode.
+  metrics numberOfArguments.
+  metrics numberOfTemporaryVariables.
   metrics nestingDepth.
   metrics numberOfIfTrueIfFalse.
   metrics inheritedVariables.
@@ -50,6 +57,16 @@ MtMethodMetrics class >> on: aCompiledMethod [
 { #category : 'actions' }
 MtMethodMetrics >> linesOfCode [
 	^ self targetMethod linesOfCode
+]
+
+{ #category : 'actions' }
+MtMethodMetrics >> numberOfArguments [
+	^ self targetMethod numArgs
+]
+
+{ #category : 'actions' }
+MtMethodMetrics >> numberOfTemporaryVariables [
+	^ self targetMethod ast temporaries size
 ]
 
 { #category : 'actions' }

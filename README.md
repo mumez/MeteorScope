@@ -50,10 +50,12 @@ Metrics for a single compiled method. Simple metrics are computed directly; the 
 
 ```smalltalk
 metrics := MtMethodMetrics on: (ClassA >> #methodA).
-metrics linesOfCode.             "approximate lines of code"
-metrics nestingDepth.            "maximum block-nesting depth"
-metrics numberOfIfTrueIfFalse.   "number of ifTrue:ifFalse: / ifFalse:ifTrue: sends"
-metrics inheritedVariables.      "{varName -> inheritance depth} for inherited instance variables accessed"
+metrics linesOfCode.                 "approximate lines of code"
+metrics numberOfArguments.           "number of arguments"
+metrics numberOfTemporaryVariables.  "number of declared temps (| ... |), not counting arguments"
+metrics nestingDepth.                "maximum block-nesting depth"
+metrics numberOfIfTrueIfFalse.       "number of ifTrue:ifFalse: / ifFalse:ifTrue: sends"
+metrics inheritedVariables.          "{varName -> inheritance depth} for inherited instance variables accessed"
 "=> inheritedVariables example result: a Dictionary like {#superVarA -> 1. #superVarB -> 2}"
 ```
 
