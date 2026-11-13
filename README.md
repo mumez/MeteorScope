@@ -44,25 +44,32 @@ metrics inheritanceDepth.    "number of superclasses above the class"
 
 Passing a metaclass (e.g. `Point class`) reports class-side method count and class instance variable count instead.
 
+### MtMethodMetrics
+
+Metrics for a single compiled method. Simple metrics are computed directly; the rest delegate to dedicated analyzers (below).
+
+```smalltalk
+metrics := MtMethodMetrics on: (ClassA >> #methodA).
+metrics linesOfCode.             "approximate lines of code"
+metrics nestingDepth.            "maximum block-nesting depth"
+metrics numberOfIfTrueIfFalse.   "number of ifTrue:ifFalse: / ifFalse:ifTrue: sends"
+metrics inheritedVariables.      "{varName -> inheritance depth} for inherited instance variables accessed"
+"=> inheritedVariables example result: a Dictionary like {#superVarA -> 1. #superVarB -> 2}"
+```
+
+Also works on class-side methods (e.g. `ClassA class >> #methodA`).
+
 ### MtNestingDepthAnalyzer
 
-Maximum block-nesting depth of a method (`ifTrue:`, `whileTrue:`, `do:`, etc.).
+Used internally by `MtMethodMetrics>>#nestingDepth`. Maximum block-nesting depth of a method (`ifTrue:`, `whileTrue:`, `do:`, etc.).
 
 ```smalltalk
 MtNestingDepthAnalyzer depthOf: (ClassA >> #methodA).
 ```
 
-### MtLinesOfCodeAnalyzer
-
-Approximate lines of code for a method (delegates to Pharo's `CompiledMethod>>#linesOfCode`).
-
-```smalltalk
-MtLinesOfCodeAnalyzer linesOfCodeOf: (ClassA >> #methodA).
-```
-
 ### MtIfTrueIfFalseAnalyzer
 
-Number of `ifTrue:ifFalse:` / `ifFalse:ifTrue:` sends in a method, including nested ones. One-way `ifTrue:`/`ifFalse:` sends are not counted.
+Used internally by `MtMethodMetrics>>#numberOfIfTrueIfFalse`. Number of `ifTrue:ifFalse:` / `ifFalse:ifTrue:` sends in a method, including nested ones. One-way `ifTrue:`/`ifFalse:` sends are not counted.
 
 ```smalltalk
 MtIfTrueIfFalseAnalyzer countOf: (ClassA >> #methodA).
@@ -70,7 +77,7 @@ MtIfTrueIfFalseAnalyzer countOf: (ClassA >> #methodA).
 
 ### MtInheritedVariableAccessAnalyzer
 
-Instance variables a method directly accesses that are declared on an ancestor class (not on the method's own class), with how many levels up the chain each is declared.
+Used internally by `MtMethodMetrics>>#inheritedVariables`. Instance variables a method directly accesses that are declared on an ancestor class (not on the method's own class), with how many levels up the chain each is declared.
 
 ```smalltalk
 MtInheritedVariableAccessAnalyzer inheritedVariablesOf: (ClassA >> #methodA).

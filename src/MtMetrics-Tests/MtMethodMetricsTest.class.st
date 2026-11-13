@@ -1,0 +1,48 @@
+Class {
+	#name : 'MtMethodMetricsTest',
+	#superclass : 'TestCase',
+	#category : 'MtMetrics-Tests',
+	#package : 'MtMetrics-Tests'
+}
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testLinesOfCode [
+	| metrics |
+	metrics := MtMethodMetrics on: (MtLinesOfCodeFixture >> #fourLineMethod:).
+	self assert: metrics linesOfCode equals: 4
+]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testLinesOfCodeOnClassSideMethod [
+	| metrics |
+	metrics := MtMethodMetrics on: (MtClassMetricsFixtureWithClassSideVariables class >> #x).
+	self assert: metrics linesOfCode equals: 1
+]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testNestingDepth [
+	| metrics |
+	metrics := MtMethodMetrics on: (MtNestingDepthAnalyzerFixture >> #twoLevelNesting:).
+	self assert: metrics nestingDepth equals: 2
+]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testNumberOfIfTrueIfFalse [
+	| metrics |
+	metrics := MtMethodMetrics on: (MtIfTrueIfFalseAnalyzerFixture >> #twoConditionals:).
+	self assert: metrics numberOfIfTrueIfFalse equals: 2
+]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testInheritedVariables [
+	| metrics |
+	metrics := MtMethodMetrics on: (MtInheritedVariableAnalyzerFixtureLeaf >> #accessBothInheritedVars).
+	self assert: metrics inheritedVariables equals: (Dictionary newFrom: { #superVarA -> 2. #superVarB -> 1 })
+]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testInheritedVariablesOnClassSideMethod [
+	| metrics |
+	metrics := MtMethodMetrics on: (MtInheritedVariableAnalyzerFixtureLeaf class >> #accessBothInheritedClassVars).
+	self assert: metrics inheritedVariables equals: (Dictionary newFrom: { #classVarA -> 2. #classVarB -> 1 })
+]
