@@ -4,6 +4,6 @@ I am a fixture class with no instance variables and no locally defined methods, 
 Class {
 	#name : 'MtClassMetricsFixtureEmpty',
 	#superclass : 'Object',
-	#category : 'MtMetrics-Tests',
-	#package : 'MtMetrics-Tests'
+	#category : 'MeteorScope-Tests',
+	#package : 'MeteorScope-Tests'
 }

@@ -4,8 +4,8 @@ I am a fixture class providing methods with a known, fixed number of ifTrue:ifFa
 Class {
 	#name : 'MtIfTrueIfFalseAnalyzerFixture',
 	#superclass : 'Object',
-	#category : 'MtMetrics-Tests',
-	#package : 'MtMetrics-Tests'
+	#category : 'MeteorScope-Tests',
+	#package : 'MeteorScope-Tests'
 }
 
 { #category : 'examples' }

@@ -1,4 +1,4 @@
-# MtMetrics
+# MeteorScope
 
 A small collection of Pharo code metrics: size, structure, and style measurements for classes and methods.
 
@@ -8,26 +8,26 @@ A small collection of Pharo code metrics: size, structure, and style measurement
 
 ## Loading
 
-The project uses a Metacello baseline (`BaselineOfMtMetrics`) and Tonel-formatted sources under `src/`.
+The project uses a Metacello baseline (`BaselineOfMeteorScope`) and Tonel-formatted sources under `src/`.
 
 From a local checkout, load it with Metacello:
 
 ```smalltalk
 Metacello new
-	baseline: 'MtMetrics';
-	repository: 'filetree://', '/path/to/mt-metrics/src';
+	baseline: 'MeteorScope';
+	repository: 'filetree://', '/path/to/MeteorScope/src';
 	load: 'all'.
 ```
 
-Or import the packages directly into the image (e.g. via the `smalltalk-interop` MCP server's `import_package`, pointing at `src/`): `BaselineOfMtMetrics`, `MtMetrics-Core`, then `MtMetrics-Tests`.
+Or import the packages directly into the image (e.g. via the `smalltalk-interop` MCP server's `import_package`, pointing at `src/`): `BaselineOfMeteorScope`, `MeteorScope-Core`, then `MeteorScope-Tests`.
 
 ## Package structure
 
 | Package | Role |
 |---|---|
-| `BaselineOfMtMetrics` | Metacello baseline; defines the `Core`, `Tests`, `all`, and `default` groups |
-| `MtMetrics-Core` | The metrics implementation |
-| `MtMetrics-Tests` | SUnit tests and fixtures |
+| `BaselineOfMeteorScope` | Metacello baseline; defines the `Core`, `Tests`, `all`, and `default` groups |
+| `MeteorScope-Core` | The metrics implementation |
+| `MeteorScope-Tests` | SUnit tests and fixtures |
 
 ## Metrics
 
@@ -90,7 +90,7 @@ All of the above also work on class-side methods (e.g. `ClassA class >> #methodA
 
 ## Running tests
 
-Via the `smalltalk-interop` MCP server: `run_package_test` with package name `MtMetrics-Tests`. Or, in the image, run each test class's suite, e.g.:
+Via the `smalltalk-interop` MCP server: `run_package_test` with package name `MeteorScope-Tests`. Or, in the image, run each test class's suite, e.g.:
 
 ```smalltalk
 MtClassMetricsTest suite run.

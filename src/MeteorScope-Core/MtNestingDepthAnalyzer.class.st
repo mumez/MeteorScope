@@ -22,8 +22,8 @@ Internal Representation:
 Class {
 	#name : 'MtNestingDepthAnalyzer',
 	#superclass : 'Object',
-	#category : 'MtMetrics-Core',
-	#package : 'MtMetrics-Core'
+	#category : 'MeteorScope-Core',
+	#package : 'MeteorScope-Core'
 }
 
 { #category : 'instance creation' }

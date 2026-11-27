@@ -10,8 +10,8 @@ Class {
 	#classInstVars : [
 		'ownClassVar'
 	],
-	#category : 'MtMetrics-Tests',
-	#package : 'MtMetrics-Tests'
+	#category : 'MeteorScope-Tests',
+	#package : 'MeteorScope-Tests'
 }
 
 { #category : 'examples' }

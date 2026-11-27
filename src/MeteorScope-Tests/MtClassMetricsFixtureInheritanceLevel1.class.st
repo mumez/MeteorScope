@@ -4,6 +4,6 @@ I am a fixture class, a direct subclass of Object, used as the root of a known t
 Class {
 	#name : 'MtClassMetricsFixtureInheritanceLevel1',
 	#superclass : 'Object',
-	#category : 'MtMetrics-Tests',
-	#package : 'MtMetrics-Tests'
+	#category : 'MeteorScope-Tests',
+	#package : 'MeteorScope-Tests'
 }

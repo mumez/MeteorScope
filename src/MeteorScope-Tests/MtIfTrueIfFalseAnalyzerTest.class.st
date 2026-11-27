@@ -1,8 +1,8 @@
 Class {
 	#name : 'MtIfTrueIfFalseAnalyzerTest',
 	#superclass : 'TestCase',
-	#category : 'MtMetrics-Tests',
-	#package : 'MtMetrics-Tests'
+	#category : 'MeteorScope-Tests',
+	#package : 'MeteorScope-Tests'
 }
 
 { #category : 'tests' }

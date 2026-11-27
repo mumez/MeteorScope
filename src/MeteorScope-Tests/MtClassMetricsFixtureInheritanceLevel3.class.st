@@ -4,6 +4,6 @@ I am a fixture class, a direct subclass of MtClassMetricsFixtureInheritanceLevel
 Class {
 	#name : 'MtClassMetricsFixtureInheritanceLevel3',
 	#superclass : 'MtClassMetricsFixtureInheritanceLevel2',
-	#category : 'MtMetrics-Tests',
-	#package : 'MtMetrics-Tests'
+	#category : 'MeteorScope-Tests',
+	#package : 'MeteorScope-Tests'
 }

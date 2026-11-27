@@ -1,2 +1,8 @@
-.crit.config.json
+# Claude
 .claude/
+
+# AgenticBrowser
+.crit.config.json
+
+# PDS
+pds.json

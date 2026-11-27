@@ -4,8 +4,8 @@ I am a fixture class providing methods with a known, fixed lines-of-code count (
 Class {
 	#name : 'MtLinesOfCodeFixture',
 	#superclass : 'Object',
-	#category : 'MtMetrics-Tests',
-	#package : 'MtMetrics-Tests'
+	#category : 'MeteorScope-Tests',
+	#package : 'MeteorScope-Tests'
 }
 
 { #category : 'examples' }
