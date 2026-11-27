@@ -15,7 +15,7 @@ From a local checkout, load it with Metacello:
 ```smalltalk
 Metacello new
 	baseline: 'MeteorScope';
-	repository: 'filetree://', '/path/to/MeteorScope/src';
+	repository: 'github://mumez/MeteorScope/src';
 	load: 'all'.
 ```
 

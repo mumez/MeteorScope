@@ -1,0 +1,32 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+MeteorScope is a small Pharo (12+, developed on 14.0) library of code metrics for classes and methods. Sources are Tonel files under `src/` (`.project` sets `srcDirectory: src`). There is no build/CLI toolchain: all compiling and testing happens inside a running Pharo image, reached through the `smalltalk-interop` MCP server.
+
+## Development workflow
+
+Edit `.st` files → import into the image → run tests.
+
+- **Import** (always with absolute paths to `src/`, in dependency order): `BaselineOfMeteorScope`, `MeteorScope-Core`, then `MeteorScope-Tests`. Re-import a package after editing any of its files.
+- **Run all tests**: `run_package_test` with package `MeteorScope-Tests`.
+- **Run one test class**: `run_class_test` with e.g. `MtMethodMetricsTest`.
+- **Quick checks**: `eval`, e.g. `(MtMethodMetrics on: (OrderedCollection >> #add:)) nestingDepth`.
+- If code is changed directly in the image, export it back to Tonel (`export_package`) before committing.
+- `pds.json` configures pharo-dev-spaces (per-session Pharo image slots) for this repo.
+
+## Architecture
+
+- **Facades**: `MtClassMetrics on: aClass` and `MtMethodMetrics on: aCompiledMethod` are the public entry points. Simple metrics are computed inline from the class/method (e.g. `numArgs`, `ast temporaries`, `linesOfCode`); AST-walking metrics are delegated to analyzer classes.
+- **Analyzers** (`Mt*Analyzer`): stateless objects with a class-side convenience selector (`depthOf:`, `countOf:`, `inheritedVariablesOf:`) that walk the method's RB AST (`aCompiledMethod ast`). New AST-based method metrics should follow this pattern: add an analyzer, then a delegating message on `MtMethodMetrics`.
+- Everything must also work for class-side subjects (metaclasses like `Point class` and methods like `ClassA class >> #m`); tests cover both sides.
+
+## Conventions
+
+- Class prefix `Mt`. Method categories used: `instance creation`, `accessing`, `actions`, `private`, `tests`, `examples`.
+- Every class carries a CRC-style class comment (Responsibility / Collaborators / Public API / Example / Internal Representation).
+- Tests measure dedicated fixture classes in `MeteorScope-Tests` (`*Fixture*`) whose methods have known metric values, rather than system classes. Add or extend a fixture when adding a metric.
+- `BaselineOfMeteorScope` groups: `Core`, `Tests`, `all`, `default` (= Core). Register new packages there.
+- Keep `README.md`'s Metrics section in sync when adding or changing a public metric.
