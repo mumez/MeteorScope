@@ -40,6 +40,7 @@ metrics := MtClassMetrics on: OrderedCollection.
 metrics numberOfMethods.     "methods defined directly on the class"
 metrics numberOfVariables.   "instance variables declared directly on the class"
 metrics inheritanceDepth.    "number of superclasses above the class"
+metrics collectAll.          "all of the above as an MtMetricsResults (type #class)"
 ```
 
 Passing a metaclass (e.g. `Point class`) reports class-side method count and class instance variable count instead.
@@ -57,9 +58,21 @@ metrics nestingDepth.                "maximum block-nesting depth"
 metrics numberOfIfTrueIfFalse.       "number of ifTrue:ifFalse: / ifFalse:ifTrue: sends"
 metrics inheritedVariables.          "{varName -> inheritance depth} for inherited instance variables accessed"
 "=> inheritedVariables example result: a Dictionary like {#superVarA -> 1. #superVarB -> 2}"
+metrics collectAll.                  "all of the above as an MtMetricsResults (type #method)"
 ```
 
 Also works on class-side methods (e.g. `ClassA class >> #methodA`).
+
+### collectAll and MtMetricsResults
+
+Both facades inherit `#collectAll` from the abstract `MtMetrics`. It sends every message in the `metrics` method category and answers an `MtMetricsResults` holding the subject `type` (`#class` or `#method`) and a `resultDict` keyed by metric selector.
+
+```smalltalk
+results := (MtClassMetrics on: OrderedCollection) collectAll.
+results type.                 "#class"
+results resultDict.           "a Dictionary like {#numberOfMethods -> 10. #numberOfVariables -> 2. #inheritanceDepth -> 4}"
+results at: #numberOfMethods.
+```
 
 ### MtNestingDepthAnalyzer
 

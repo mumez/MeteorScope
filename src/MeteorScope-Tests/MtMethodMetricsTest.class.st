@@ -74,3 +74,29 @@ MtMethodMetricsTest >> testInheritedVariablesOnClassSideMethod [
 	metrics := MtMethodMetrics on: (MtInheritedVariableAnalyzerFixtureLeaf class >> #accessBothInheritedClassVars).
 	self assert: metrics inheritedVariables equals: (Dictionary newFrom: { #classVarA -> 2. #classVarB -> 1 })
 ]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testCollectAll [
+	| results |
+	results := (MtMethodMetrics on: (MtLinesOfCodeFixture >> #fourLineMethod:)) collectAll.
+	self assert: results type equals: #method.
+	self
+		assert: results resultDict
+		equals: (Dictionary newFrom: {
+					 (#linesOfCode -> 4).
+					 (#numberOfArguments -> 1).
+					 (#numberOfTemporaryVariables -> 1).
+					 (#nestingDepth -> 0).
+					 (#numberOfIfTrueIfFalse -> 0).
+					 (#inheritedVariables -> Dictionary new) })
+]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testCollectAllOnClassSideMethod [
+	| results |
+	results := (MtMethodMetrics on: (MtInheritedVariableAnalyzerFixtureLeaf class >> #accessBothInheritedClassVars)) collectAll.
+	self assert: results type equals: #method.
+	self
+		assert: (results at: #inheritedVariables)
+		equals: (Dictionary newFrom: { (#classVarA -> 2). (#classVarB -> 1) })
+]

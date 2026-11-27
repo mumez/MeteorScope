@@ -19,13 +19,13 @@ Edit `.st` files → import into the image → run tests.
 
 ## Architecture
 
-- **Facades**: `MtClassMetrics on: aClass` and `MtMethodMetrics on: aCompiledMethod` are the public entry points. Simple metrics are computed inline from the class/method (e.g. `numArgs`, `ast temporaries`, `linesOfCode`); AST-walking metrics are delegated to analyzer classes.
+- **Facades**: `MtClassMetrics on: aClass` and `MtMethodMetrics on: aCompiledMethod` are the public entry points. Simple metrics are computed inline from the class/method (e.g. `numArgs`, `ast temporaries`, `linesOfCode`); AST-walking metrics are delegated to analyzer classes. Both subclass the abstract `MtMetrics`, whose `collectAll` performs every selector in the `metrics` category and returns an `MtMetricsResults` (`type` from the subclass's `resultsType`, plus `resultDict`). So a new public metric must go in the `metrics` category, and helpers must not.
 - **Analyzers** (`Mt*Analyzer`): stateless objects with a class-side convenience selector (`depthOf:`, `countOf:`, `inheritedVariablesOf:`) that walk the method's RB AST (`aCompiledMethod ast`). New AST-based method metrics should follow this pattern: add an analyzer, then a delegating message on `MtMethodMetrics`.
 - Everything must also work for class-side subjects (metaclasses like `Point class` and methods like `ClassA class >> #m`); tests cover both sides.
 
 ## Conventions
 
-- Class prefix `Mt`. Method categories used: `instance creation`, `accessing`, `actions`, `private`, `tests`, `examples`.
+- Class prefix `Mt`. Method categories used: `instance creation`, `accessing`, `metrics` (metric-computing messages on the facades), `constants`, `actions`, `private`, `tests`, `examples`.
 - Every class carries a CRC-style class comment (Responsibility / Collaborators / Public API / Example / Internal Representation).
 - Tests measure dedicated fixture classes in `MeteorScope-Tests` (`*Fixture*`) whose methods have known metric values, rather than system classes. Add or extend a fixture when adding a metric.
 - `BaselineOfMeteorScope` groups: `Core`, `Tests`, `all`, `default` (= Core). Register new packages there.

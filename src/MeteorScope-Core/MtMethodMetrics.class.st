@@ -8,11 +8,13 @@ Responsibility:
 - Report the maximum block-nesting depth of a method (#nestingDepth), delegating to MtNestingDepthAnalyzer
 - Report how many ifTrue:ifFalse: / ifFalse:ifTrue: sends a method makes (#numberOfIfTrueIfFalse), delegating to MtIfTrueIfFalseAnalyzer
 - Report which inherited instance variables a method directly accesses, and from how many levels up (#inheritedVariables), delegating to MtInheritedVariableAccessAnalyzer
+- Collect all of the above into an MtMetricsResults of type #method (#collectAll, inherited from MtMetrics)
 
 Collaborators:
 - CompiledMethod: the subject being measured, supplying #numArgs and the AST via #ast
 - RBMethodNode: supplies #temporaries (declared temporary variables, excluding arguments)
 - MtNestingDepthAnalyzer, MtIfTrueIfFalseAnalyzer, MtInheritedVariableAccessAnalyzer: perform the AST-walking metrics on our behalf
+- MtMetricsResults: created with our #resultsType (#method) as its type
 
 Public API and Key Messages:
 - MtMethodMetrics class >> on: aCompiledMethod - creates a metrics instance for aCompiledMethod
@@ -22,6 +24,7 @@ Public API and Key Messages:
 - #nestingDepth - maximum block-nesting depth
 - #numberOfIfTrueIfFalse - number of ifTrue:ifFalse: / ifFalse:ifTrue: sends, including nested ones
 - #inheritedVariables - a Dictionary mapping each inherited instance variable's name to its inheritance depth
+- #collectAll - an MtMetricsResults (type #method) holding {metric selector -> value} for every metric above
 
 Example:
   metrics := MtMethodMetrics on: (ClassA >> #methodA).
@@ -31,6 +34,7 @@ Example:
   metrics nestingDepth.
   metrics numberOfIfTrueIfFalse.
   metrics inheritedVariables.
+  metrics collectAll.
 
 A class-side method also works (for example, ClassA class >> #methodA).
 
@@ -39,7 +43,7 @@ Internal Representation:
 "
 Class {
 	#name : 'MtMethodMetrics',
-	#superclass : 'Object',
+	#superclass : 'MtMetrics',
 	#instVars : [
 		'targetMethod'
 	],
@@ -54,32 +58,32 @@ MtMethodMetrics class >> on: aCompiledMethod [
 		yourself
 ]
 
-{ #category : 'actions' }
+{ #category : 'metrics' }
 MtMethodMetrics >> linesOfCode [
 	^ self targetMethod linesOfCode
 ]
 
-{ #category : 'actions' }
+{ #category : 'metrics' }
 MtMethodMetrics >> numberOfArguments [
 	^ self targetMethod numArgs
 ]
 
-{ #category : 'actions' }
+{ #category : 'metrics' }
 MtMethodMetrics >> numberOfTemporaryVariables [
 	^ self targetMethod ast temporaries size
 ]
 
-{ #category : 'actions' }
+{ #category : 'metrics' }
 MtMethodMetrics >> nestingDepth [
 	^ MtNestingDepthAnalyzer depthOf: self targetMethod
 ]
 
-{ #category : 'actions' }
+{ #category : 'metrics' }
 MtMethodMetrics >> numberOfIfTrueIfFalse [
 	^ MtIfTrueIfFalseAnalyzer countOf: self targetMethod
 ]
 
-{ #category : 'actions' }
+{ #category : 'metrics' }
 MtMethodMetrics >> inheritedVariables [
 	^ MtInheritedVariableAccessAnalyzer inheritedVariablesOf: self targetMethod
 ]
@@ -92,4 +96,9 @@ MtMethodMetrics >> targetMethod [
 { #category : 'accessing' }
 MtMethodMetrics >> targetMethod: aCompiledMethod [
 	targetMethod := aCompiledMethod
+]
+
+{ #category : 'constants' }
+MtMethodMetrics >> resultsType [
+	^ #method
 ]

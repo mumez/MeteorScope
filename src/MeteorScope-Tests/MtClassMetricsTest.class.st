@@ -70,3 +70,25 @@ MtClassMetricsTest >> testInheritanceDepthTwoLevelsDeeper [
 	metrics := MtClassMetrics on: MtClassMetricsFixtureInheritanceLevel3.
 	self assert: metrics inheritanceDepth equals: 4
 ]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testCollectAll [
+	| results |
+	results := (MtClassMetrics on: MtClassMetricsFixtureWithVariables) collectAll.
+	self assert: results type equals: #class.
+	self
+		assert: results resultDict
+		equals: (Dictionary newFrom: {
+					 (#numberOfMethods -> 2).
+					 (#numberOfVariables -> 3).
+					 (#inheritanceDepth -> 2) })
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testCollectAllOnClassSide [
+	| results |
+	results := (MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables class) collectAll.
+	self assert: results type equals: #class.
+	self assert: (results at: #numberOfMethods) equals: 1.
+	self assert: (results at: #numberOfVariables) equals: 2
+]
