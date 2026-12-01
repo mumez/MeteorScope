@@ -1,5 +1,5 @@
 "
-I verify that MtClassMetrics correctly counts the methods and instance variables defined directly on a class, including when given a metaclass to count class-side methods and class instance variables, and correctly reports inheritance depth across a known inheritance chain.
+I verify that MtClassMetrics correctly counts the methods and instance variables defined directly on a class, counts class-side methods, class variables, and class instance variables, measures the instance side when given a metaclass, and correctly reports inheritance depth across a known inheritance chain.
 "
 Class {
 	#name : 'MtClassMetricsTest',
@@ -37,17 +37,54 @@ MtClassMetricsTest >> testNumberOfVariablesWhenEmpty [
 ]
 
 { #category : 'tests' }
-MtClassMetricsTest >> testNumberOfMethodsOnClassSide [
+MtClassMetricsTest >> testNumberOfClassMethods [
 	| metrics |
-	metrics := MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables class.
-	self assert: metrics numberOfMethods equals: 1
+	metrics := MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables.
+	self assert: metrics numberOfClassMethods equals: 1
 ]
 
 { #category : 'tests' }
-MtClassMetricsTest >> testNumberOfVariablesOnClassSide [
+MtClassMetricsTest >> testNumberOfClassMethodsWhenEmpty [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureEmpty.
+	self assert: metrics numberOfClassMethods equals: 0
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfClassVariables [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables.
+	self assert: metrics numberOfClassVariables equals: 3
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfClassVariablesWhenEmpty [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureEmpty.
+	self assert: metrics numberOfClassVariables equals: 0
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfClassInstanceVariables [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables.
+	self assert: metrics numberOfClassInstanceVariables equals: 2
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfClassInstanceVariablesWhenEmpty [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureEmpty.
+	self assert: metrics numberOfClassInstanceVariables equals: 0
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testOnMetaclassMeasuresInstanceSide [
 	| metrics |
 	metrics := MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables class.
-	self assert: metrics numberOfVariables equals: 2
+	self assert: metrics targetClass identicalTo: MtClassMetricsFixtureWithClassSideVariables.
+	self assert: metrics numberOfMethods equals: 0.
+	self assert: metrics numberOfClassMethods equals: 1
 ]
 
 { #category : 'tests' }
@@ -81,14 +118,24 @@ MtClassMetricsTest >> testCollectAll [
 		equals: (Dictionary newFrom: {
 					 (#numberOfMethods -> 2).
 					 (#numberOfVariables -> 3).
-					 (#inheritanceDepth -> 2) })
+					 (#inheritanceDepth -> 2).
+					 (#numberOfClassMethods -> 0).
+					 (#numberOfClassVariables -> 0).
+					 (#numberOfClassInstanceVariables -> 0) })
 ]
 
 { #category : 'tests' }
-MtClassMetricsTest >> testCollectAllOnClassSide [
+MtClassMetricsTest >> testCollectAllWithClassSideVariables [
 	| results |
-	results := (MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables class) collectAll.
+	results := (MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables) collectAll.
 	self assert: results type equals: #class.
-	self assert: (results at: #numberOfMethods) equals: 1.
-	self assert: (results at: #numberOfVariables) equals: 2
+	self
+		assert: results resultDict
+		equals: (Dictionary newFrom: {
+					 (#numberOfMethods -> 0).
+					 (#numberOfVariables -> 0).
+					 (#inheritanceDepth -> 2).
+					 (#numberOfClassMethods -> 1).
+					 (#numberOfClassVariables -> 3).
+					 (#numberOfClassInstanceVariables -> 2) })
 ]

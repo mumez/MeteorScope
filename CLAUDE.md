@@ -10,7 +10,7 @@ MeteorScope is a small Pharo (12+, developed on 14.0) library of code metrics fo
 
 Edit `.st` files → import into the image → run tests.
 
-- **Import** (always with absolute paths to `src/`, in dependency order): `BaselineOfMeteorScope`, `MeteorScope-Core`, then `MeteorScope-Tests`. Re-import a package after editing any of its files.
+- **Import** (always with absolute paths to `src/`, in dependency order): `BaselineOfMeteorScope`, `MeteorScope-Core`, `MeteorScope-Tests`, then `MeteorScope-Tests-PackageFixture`. Re-import a package after editing any of its files.
 - **Run all tests**: `run_package_test` with package `MeteorScope-Tests`.
 - **Run one test class**: `run_class_test` with e.g. `MtMethodMetricsTest`.
 - **Quick checks**: `eval`, e.g. `(MtMethodMetrics on: (OrderedCollection >> #add:)) nestingDepth`.
@@ -19,14 +19,14 @@ Edit `.st` files → import into the image → run tests.
 
 ## Architecture
 
-- **Facades**: `MtClassMetrics on: aClass` and `MtMethodMetrics on: aCompiledMethod` are the public entry points. Simple metrics are computed inline from the class/method (e.g. `numArgs`, `ast temporaries`, `linesOfCode`); AST-walking metrics are delegated to analyzer classes. Both subclass the abstract `MtMetrics`, whose `collectAll` performs every selector in the `metrics` category and returns an `MtMetricsResults` (`type` from the subclass's `resultsType`, plus `resultDict`). So a new public metric must go in the `metrics` category, and helpers must not.
+- **Facades**: `MtPackageMetrics on: aPackage`, `MtClassMetrics on: aClass` and `MtMethodMetrics on: aCompiledMethod` are the public entry points. Simple metrics are computed inline from the package/class/method (e.g. `numArgs`, `ast temporaries`, `linesOfCode`); AST-walking metrics are delegated to analyzer classes. All subclass the abstract `MtMetrics`, whose `collectAll` performs every selector in the `metrics` category and returns an `MtMetricsResults` (`type` from the subclass's `resultsType`, plus `resultDict`). So a new public metric must go in the `metrics` category, and helpers must not.
 - **Analyzers** (`Mt*Analyzer`): stateless objects with a class-side convenience selector (`depthOf:`, `countOf:`, `inheritedVariablesOf:`) that walk the method's RB AST (`aCompiledMethod ast`). New AST-based method metrics should follow this pattern: add an analyzer, then a delegating message on `MtMethodMetrics`.
-- Everything must also work for class-side subjects (metaclasses like `Point class` and methods like `ClassA class >> #m`); tests cover both sides.
+- Everything must also work for class-side subjects; tests cover both sides. `MtMethodMetrics` measures class-side methods like `ClassA class >> #m` as given. `MtClassMetrics on:` normalizes a metaclass to its `instanceSide` and reports class-side figures through dedicated metrics (`numberOfClassMethods`, `numberOfClassVariables`, `numberOfClassInstanceVariables`).
 
 ## Conventions
 
 - Class prefix `Mt`. Method categories used: `instance creation`, `accessing`, `metrics` (metric-computing messages on the facades), `constants`, `actions`, `private`, `tests`, `examples`.
 - Every class carries a CRC-style class comment (Responsibility / Collaborators / Public API / Example / Internal Representation).
-- Tests measure dedicated fixture classes in `MeteorScope-Tests` (`*Fixture*`) whose methods have known metric values, rather than system classes. Add or extend a fixture when adding a metric.
+- Tests measure dedicated fixture classes in `MeteorScope-Tests` (`*Fixture*`) whose methods have known metric values, rather than system classes. Add or extend a fixture when adding a metric. Package metrics measure the dedicated `MeteorScope-Tests-PackageFixture` package, which defines `MtPackageMetricsFixture*` classes and extends the empty `MtPackageMetricsFixtureExtensionTarget*` classes in `MeteorScope-Tests`; adding classes or methods to it changes the expected values in `MtPackageMetricsTest`.
 - `BaselineOfMeteorScope` groups: `Core`, `Tests`, `all`, `default` (= Core). Register new packages there.
 - Keep `README.md`'s Metrics section in sync when adding or changing a public metric.

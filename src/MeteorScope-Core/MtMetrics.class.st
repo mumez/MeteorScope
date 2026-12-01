@@ -1,5 +1,5 @@
 "
-I am the abstract superclass of the metrics facades (MtClassMetrics, MtMethodMetrics). I collect every metric a subclass defines into a single MtMetricsResults.
+I am the abstract superclass of the metrics facades (MtPackageMetrics, MtClassMetrics, MtMethodMetrics). I collect every metric a subclass defines into a single MtMetricsResults.
 
 Responsibility:
 - Compute all metrics of the subject at once (#collectAll) by sending every message in the 'metrics' category
@@ -10,7 +10,7 @@ Collaborators:
 - Subclasses: define the metric messages in the 'metrics' category and implement #resultsType
 
 Public API and Key Messages:
-- #resultsType - the Symbol naming the kind of subject measured (#class or #method)
+- #resultsType - the Symbol naming the kind of subject measured (#package, #class or #method)
 - #collectAll - answers an MtMetricsResults holding {metric selector -> value} for every metric in the 'metrics' category
 
 Example:
