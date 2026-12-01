@@ -33,17 +33,20 @@ Or import the packages directly into the image (e.g. via the `smalltalk-interop`
 
 ### MtClassMetrics
 
-Size and inheritance metrics for a single class (or metaclass).
+Size and inheritance metrics for a single class, covering both its instance side and its class side.
 
 ```smalltalk
 metrics := MtClassMetrics on: OrderedCollection.
 metrics numberOfMethods.     "methods defined directly on the class"
 metrics numberOfVariables.   "instance variables declared directly on the class"
 metrics inheritanceDepth.    "number of superclasses above the class"
+metrics numberOfClassMethods.            "class methods defined directly on the class"
+metrics numberOfClassVariables.          "class variables declared directly on the class"
+metrics numberOfClassInstanceVariables.  "class instance variables declared directly on the class"
 metrics collectAll.          "all of the above as an MtMetricsResults (type #class)"
 ```
 
-Passing a metaclass (e.g. `Point class`) reports class-side method count and class instance variable count instead.
+`on:` always measures a class, never a metaclass: passing `Point class` is the same as passing `Point`.
 
 ### MtMethodMetrics
 
@@ -70,7 +73,7 @@ Both facades inherit `#collectAll` from the abstract `MtMetrics`. It sends every
 ```smalltalk
 results := (MtClassMetrics on: OrderedCollection) collectAll.
 results type.                 "#class"
-results resultDict.           "a Dictionary like {#numberOfMethods -> 10. #numberOfVariables -> 2. #inheritanceDepth -> 4}"
+results resultDict.           "a Dictionary like {#numberOfMethods -> 10. #numberOfClassMethods -> 3. ...}"
 results at: #numberOfMethods.
 ```
 

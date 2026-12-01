@@ -1,21 +1,27 @@
 "
-I compute simple size metrics for a single class: how many methods it defines, how many instance variables it declares, and how deep it sits in the inheritance chain.
+I compute simple size metrics for a single class: how many methods and variables it defines on the instance side and on the class side, and how deep it sits in the inheritance chain. I always measure a class, never a metaclass: given a metaclass, I measure its instance side.
 
 Responsibility:
 - Report the number of methods defined directly on a class (#numberOfMethods)
 - Report the number of instance variables declared directly on a class (#numberOfVariables)
 - Report how many superclasses stand above a class in its inheritance chain (#inheritanceDepth)
+- Report the number of class-side methods defined directly on a class (#numberOfClassMethods)
+- Report the number of class variables declared directly on a class (#numberOfClassVariables)
+- Report the number of class instance variables declared directly on a class (#numberOfClassInstanceVariables)
 - Collect all of the above into an MtMetricsResults of type #class (#collectAll, inherited from MtMetrics)
 
 Collaborators:
-- Behavior / Class: the subject being measured
+- Class: the subject being measured; its metaclass (#classSide) supplies the class-side methods and class instance variables
 - MtMetricsResults: created with our #resultsType (#class) as its type
 
 Public API and Key Messages:
-- MtClassMetrics class >> on: aClass - creates a metrics instance for aClass
+- MtClassMetrics class >> on: aClass - creates a metrics instance for aClass (a metaclass is replaced by its instance side)
 - #numberOfMethods - number of locally defined methods (inherited methods are not counted)
 - #numberOfVariables - number of locally declared instance variables (inherited instance variables are not counted)
 - #inheritanceDepth - number of superclasses above the class, i.e. aClass allSuperclasses size
+- #numberOfClassMethods - number of locally defined class-side methods
+- #numberOfClassVariables - number of locally declared class variables (e.g. Foo in #classVars)
+- #numberOfClassInstanceVariables - number of locally declared class instance variables
 - #collectAll - an MtMetricsResults (type #class) holding {metric selector -> value} for every metric above
 
 Example:
@@ -23,16 +29,15 @@ Example:
   metrics numberOfMethods.
   metrics numberOfVariables.
   metrics inheritanceDepth.
+  metrics numberOfClassMethods.
+  metrics numberOfClassVariables.
+  metrics numberOfClassInstanceVariables.
   metrics collectAll.
 
-A metaclass (for example, Point class) can also be passed to on:. Since a metaclass is itself a Behavior, #numberOfMethods then reports the number of class-side methods, and #numberOfVariables reports the number of class instance variables:
-
-  metrics := MtClassMetrics on: Point class.
-  metrics numberOfMethods. ""class-side method count""
-  metrics numberOfVariables. ""class instance variable count""
+Passing a metaclass measures its instance side, so (MtClassMetrics on: Point class) is the same as (MtClassMetrics on: Point).
 
 Internal Representation:
-- targetClass - the Class or Metaclass being measured
+- targetClass - the Class being measured (always the instance side)
 "
 Class {
 	#name : 'MtClassMetrics',
@@ -47,7 +52,7 @@ Class {
 { #category : 'instance creation' }
 MtClassMetrics class >> on: aClass [
 	^ self new
-		targetClass: aClass;
+		targetClass: aClass instanceSide;
 		yourself
 ]
 
@@ -64,6 +69,21 @@ MtClassMetrics >> numberOfVariables [
 { #category : 'metrics' }
 MtClassMetrics >> inheritanceDepth [
 	^ self targetClass allSuperclasses size
+]
+
+{ #category : 'metrics' }
+MtClassMetrics >> numberOfClassMethods [
+	^ self targetClass class selectors size
+]
+
+{ #category : 'metrics' }
+MtClassMetrics >> numberOfClassVariables [
+	^ self targetClass classVarNames size
+]
+
+{ #category : 'metrics' }
+MtClassMetrics >> numberOfClassInstanceVariables [
+	^ self targetClass class instVarNames size
 ]
 
 { #category : 'accessing' }
