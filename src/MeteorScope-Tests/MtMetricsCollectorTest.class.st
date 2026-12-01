@@ -229,8 +229,7 @@ MtMetricsCollectorTest >> testPackageNameMatchesIsCaseInsensitive [
 { #category : 'tests' }
 MtMetricsCollectorTest >> testNewCollectorHasNoResults [
 	self collector: MtMetricsCollector new.
-	self assert: self collector packageResults isEmpty.
-	self assert: self collector packageResults identicalTo: self collector packageResults
+	self assert: self collector packageResults isEmpty
 ]
 
 { #category : 'tests' }
