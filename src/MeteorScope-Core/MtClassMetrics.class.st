@@ -12,7 +12,7 @@ Responsibility:
 
 Collaborators:
 - Class: the subject being measured; its metaclass (#classSide) supplies the class-side methods and class instance variables
-- MtMetricsResults: created with our #resultsType (#class) as its type
+- MtMetricsResults: created with our #resultsType (#class) and #subject
 
 Public API and Key Messages:
 - MtClassMetrics class >> on: aClass - creates a metrics instance for aClass (a metaclass is replaced by its instance side)
@@ -22,6 +22,7 @@ Public API and Key Messages:
 - #numberOfClassMethods - number of locally defined class-side methods
 - #numberOfClassVariables - number of locally declared class variables (e.g. Foo in #classVars)
 - #numberOfClassInstanceVariables - number of locally declared class instance variables
+- #subject - the measured Class (always the instance side)
 - #collectAll - an MtMetricsResults (type #class) holding {metric selector -> value} for every metric above
 
 Example:
@@ -89,6 +90,11 @@ MtClassMetrics >> numberOfClassInstanceVariables [
 { #category : 'accessing' }
 MtClassMetrics >> targetClass [
 	^ targetClass
+]
+
+{ #category : 'accessing' }
+MtClassMetrics >> subject [
+	^ self targetClass
 ]
 
 { #category : 'private' }
