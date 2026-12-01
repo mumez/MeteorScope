@@ -2,7 +2,7 @@
 I hold the results of MtMetrics >> #collectAll: what kind of subject was measured, and the value of each metric keyed by its selector.
 
 Responsibility:
-- Know the type of the measured subject (#class or #method)
+- Know the type of the measured subject (#package, #class or #method)
 - Hold each metric's value keyed by the metric selector
 
 Collaborators:
@@ -10,7 +10,7 @@ Collaborators:
 
 Public API and Key Messages:
 - MtMetricsResults class >> for: aMetrics - creates empty results whose type is aMetrics resultsType
-- #type - #class or #method
+- #type - #package, #class or #method
 - #resultDict - a Dictionary like {#numberOfMethods -> 10}
 - #at: aSelector - the value of one metric
 - #at: aSelector put: aValue - records the value of one metric
@@ -22,7 +22,7 @@ Example:
   results resultDict. ""a Dictionary(#numberOfMethods->10)""
 
 Internal Representation:
-- type - a Symbol naming the kind of subject measured (#class or #method)
+- type - a Symbol naming the kind of subject measured (#package, #class or #method)
 - resultDict - a Dictionary mapping metric selectors to their values
 "
 Class {

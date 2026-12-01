@@ -48,6 +48,22 @@ metrics collectAll.          "all of the above as an MtMetricsResults (type #cla
 
 `on:` always measures a class, never a metaclass: passing `Point class` is the same as passing `Point`.
 
+### MtPackageMetrics
+
+Size metrics for a single package. `on:` takes a `Package` instance.
+
+```smalltalk
+metrics := MtPackageMetrics on: 'MeteorScope-Core' asPackage.
+metrics linesOfCode.               "total lines of code of all methods in the package, extension methods included"
+metrics numberOfClasses.           "classes defined or extended in the package"
+metrics numberOfMethods.           "methods (instance and class side) in the package, extension methods included"
+metrics numberOfExtendedClasses.   "classes from other packages that the package extends (a class extended on both sides counts once)"
+metrics numberOfExtensionMethods.  "extension methods (instance and class side) the package adds"
+metrics collectAll.                "all of the above as an MtMetricsResults (type #package)"
+```
+
+`numberOfClasses` and `numberOfMethods` include extensions; subtract `numberOfExtendedClasses` / `numberOfExtensionMethods` to get the figures for defined classes and methods only.
+
 ### MtMethodMetrics
 
 Metrics for a single compiled method. Simple metrics are computed directly; the rest delegate to dedicated analyzers (below).
@@ -68,7 +84,7 @@ Also works on class-side methods (e.g. `ClassA class >> #methodA`).
 
 ### collectAll and MtMetricsResults
 
-Both facades inherit `#collectAll` from the abstract `MtMetrics`. It sends every message in the `metrics` method category and answers an `MtMetricsResults` holding the subject `type` (`#class` or `#method`) and a `resultDict` keyed by metric selector.
+All facades inherit `#collectAll` from the abstract `MtMetrics`. It sends every message in the `metrics` method category and answers an `MtMetricsResults` holding the subject `type` (`#package`, `#class` or `#method`) and a `resultDict` keyed by metric selector.
 
 ```smalltalk
 results := (MtClassMetrics on: OrderedCollection) collectAll.
