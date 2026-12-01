@@ -139,3 +139,20 @@ MtClassMetricsTest >> testCollectAllWithClassSideVariables [
 					 (#numberOfClassVariables -> 3).
 					 (#numberOfClassInstanceVariables -> 2) })
 ]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testCollectAllSetsSubject [
+	| results |
+	results := (MtClassMetrics on: MtClassMetricsFixtureWithVariables) collectAll.
+	self assert: results subject identicalTo: MtClassMetricsFixtureWithVariables.
+	self assert: results children isEmpty
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testCollectAllOnMetaclassSetsInstanceSideSubject [
+	| results |
+	results := (MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables class) collectAll.
+	self
+		assert: results subject
+		identicalTo: MtClassMetricsFixtureWithClassSideVariables
+]

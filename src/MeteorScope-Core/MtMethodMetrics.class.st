@@ -14,7 +14,7 @@ Collaborators:
 - CompiledMethod: the subject being measured, supplying #numArgs and the AST via #ast
 - RBMethodNode: supplies #temporaries (declared temporary variables, excluding arguments)
 - MtNestingDepthAnalyzer, MtIfTrueIfFalseAnalyzer, MtInheritedVariableAccessAnalyzer: perform the AST-walking metrics on our behalf
-- MtMetricsResults: created with our #resultsType (#method) as its type
+- MtMetricsResults: created with our #resultsType (#method) and #subject
 
 Public API and Key Messages:
 - MtMethodMetrics class >> on: aCompiledMethod - creates a metrics instance for aCompiledMethod
@@ -24,6 +24,7 @@ Public API and Key Messages:
 - #nestingDepth - maximum block-nesting depth
 - #numberOfIfTrueIfFalse - number of ifTrue:ifFalse: / ifFalse:ifTrue: sends, including nested ones
 - #inheritedVariables - a Dictionary mapping each inherited instance variable's name to its inheritance depth
+- #subject - the measured CompiledMethod (a class-side method stays as given)
 - #collectAll - an MtMetricsResults (type #method) holding {metric selector -> value} for every metric above
 
 Example:
@@ -91,6 +92,11 @@ MtMethodMetrics >> inheritedVariables [
 { #category : 'accessing' }
 MtMethodMetrics >> targetMethod [
 	^ targetMethod
+]
+
+{ #category : 'accessing' }
+MtMethodMetrics >> subject [
+	^ self targetMethod
 ]
 
 { #category : 'accessing' }
