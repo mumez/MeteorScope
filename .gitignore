@@ -1,6 +1,10 @@
 # Claude
 .claude/
 CLAUDE.local.md
+docs/internal-memo/
+
+# Agy
+.agents/
 
 # AgenticBrowser
 .crit.config.json
