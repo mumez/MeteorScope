@@ -76,3 +76,19 @@ MtInheritedVariableAccessAnalyzerTest >> testClassSideTraitClassInstanceVariable
 		(MtInheritedVariableAnalyzerFixtureTraitUserLeaf class >> #accessInheritedTraitClassVar).
 	self assert: result equals: (Dictionary newFrom: { #traitClassVar -> 1 })
 ]
+
+{ #category : 'tests' }
+MtInheritedVariableAccessAnalyzerTest >> testTraitVariableInheritedFromGrandparent [
+	| result |
+	result := MtInheritedVariableAccessAnalyzer inheritedVariablesOf:
+		(MtInheritedVariableAnalyzerFixtureTraitUserGrandLeaf >> #accessGrandparentTraitVar).
+	self assert: result equals: (Dictionary newFrom: { #traitVar -> 2 })
+]
+
+{ #category : 'tests' }
+MtInheritedVariableAccessAnalyzerTest >> testClassSideTraitClassInstanceVariableInheritedFromGrandparent [
+	| result |
+	result := MtInheritedVariableAccessAnalyzer inheritedVariablesOf:
+		(MtInheritedVariableAnalyzerFixtureTraitUserGrandLeaf class >> #accessGrandparentTraitClassVar).
+	self assert: result equals: (Dictionary newFrom: { #traitClassVar -> 2 })
+]

@@ -1,10 +1,10 @@
 "
-I detect direct accesses, within a compiled method, to instance variables that are declared on one of the method's superclasses rather than on the method's own class.
+I detect direct accesses, within a compiled method, to instance variables that are held by one of the method's superclasses rather than by the method's own class.
 
 Responsibility:
-- For a given CompiledMethod, find every instance variable it directly reads or writes that is declared on an ancestor class
-- Report, for each such variable name, how many steps up the inheritance chain its declaring class sits relative to the method's own class (1 for the immediate superclass, 2 for the grandparent, and so on)
-- Variables declared directly on the method's own class are not inherited and are excluded from the result
+- For a given CompiledMethod, find every instance variable it directly reads or writes that is held by an ancestor class
+- Report, for each such variable name, how many steps up the inheritance chain its owning class (the class holding the variable) sits relative to the method's own class (1 for the immediate superclass, 2 for the grandparent, and so on)
+- Variables held by the method's own class are not inherited and are excluded from the result
 - Trait-defined variables belong to the class that uses the trait: excluded when that is the method's own class, otherwise reported at the depth of the superclass using the trait
 
 Collaborators:
