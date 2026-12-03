@@ -159,12 +159,17 @@ MtClassMetricsTest >> testCollectAllOnMetaclassSetsInstanceSideSubject [
 
 { #category : 'tests' }
 MtClassMetricsTest >> testDefaultFFITypeRoots [
-	| metrics expected |
+	"Referenced through Smalltalk globals so this test compiles in images without FFI"
+	| metrics |
+	((Smalltalk globals includesKey: #ExternalStructure) and: [
+		 Smalltalk globals includesKey: #FFIEnumeration ]) ifFalse: [
+		^ self skip: 'FFI is not loaded' ].
 	metrics := MtClassMetrics on: MtClassMetricsFixtureEmpty.
-	expected := #( #ExternalStructure #FFIEnumeration )
-		            select: [ :each | Smalltalk globals includesKey: each ]
-		            thenCollect: [ :each | Smalltalk globals at: each ].
-	self assert: metrics ffiTypeRoots asArray equals: expected asArray
+	self
+		assert: metrics ffiTypeRoots asArray
+		equals: {
+				(Smalltalk globals at: #ExternalStructure).
+				(Smalltalk globals at: #FFIEnumeration) }
 ]
 
 { #category : 'tests' }

@@ -1,5 +1,5 @@
 "
-I am a fixture class two levels below MtScoreExclusionFixtureFFIRoot, used to verify that MtClassMetrics' #isFFITypeAmong: recognizes indirect subclasses of an FFI type root.
+I am a fixture class two levels below MtScoreExclusionFixtureFFIRoot, used to verify that MtClassMetrics' #isFFIType recognizes indirect subclasses of an FFI type root given to #ffiTypeRoots:.
 "
 Class {
 	#name : 'MtScoreExclusionFixtureFFITypeLeaf',
