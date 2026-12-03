@@ -21,7 +21,7 @@ Public API and Key Messages:
 - #numberOfMethods - number of locally defined methods (inherited methods are not counted)
 - #numberOfVariables - number of locally declared instance variables (inherited instance variables are not counted)
 - #inheritanceDepth - number of superclasses above the class, i.e. aClass allSuperclasses size
-- #depthInProject - number of superclasses counted upward while each one's package is in the same project as the class's package; counting stops at the first superclass from another project (e.g. WAComponent -> WAPresenter, WAPainter, WAObject are Seaside, GRObject is Grease, so 3)
+- #depthInProject - number of superclasses counted upward while each one's package is in the same project as the class's package; counting stops at the first superclass from another project or without a package, and a class without a package answers 0 (e.g. WAComponent -> WAPresenter, WAPainter, WAObject are Seaside, GRObject is Grease, so 3)
 - MtClassMetrics class >> projectNameOf: aPackageName - the project of a package: the name up to the first hyphen, or the whole name if it has none ('Seaside-Core' -> 'Seaside', 'Kernel' -> 'Kernel')
 - #numberOfClassMethods - number of locally defined class-side methods
 - #numberOfClassVariables - number of locally declared class variables (e.g. Foo in #classVars)
@@ -69,6 +69,13 @@ MtClassMetrics class >> projectNameOf: aPackageName [
 	^ aPackageName asString copyUpTo: $-
 ]
 
+{ #category : 'private' }
+MtClassMetrics class >> projectNameOfPackage: aPackageOrNil [
+	"Answer the project of aPackageOrNil, or nil when the class has no package."
+
+	^ aPackageOrNil ifNotNil: [ :package | self projectNameOf: package name ]
+]
+
 { #category : 'metrics' }
 MtClassMetrics >> numberOfMethods [
 	^ self targetClass selectors size
@@ -87,10 +94,11 @@ MtClassMetrics >> inheritanceDepth [
 { #category : 'metrics' }
 MtClassMetrics >> depthInProject [
 	| project depth current |
-	project := self class projectNameOf: self targetClass package name.
+	project := self class projectNameOfPackage: self targetClass package.
+	project ifNil: [ ^ 0 ].
 	depth := 0.
 	current := self targetClass superclass.
-	[ current notNil and: [ (self class projectNameOf: current package name) = project ] ]
+	[ current notNil and: [ (self class projectNameOfPackage: current package) = project ] ]
 		whileTrue: [
 			depth := depth + 1.
 			current := current superclass ].

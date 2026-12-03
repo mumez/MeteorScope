@@ -138,10 +138,35 @@ MtClassMetricsTest >> testDepthInProjectOnMetaclassMeasuresInstanceSide [
 ]
 
 { #category : 'tests' }
-MtClassMetricsTest >> testDepthInProjectDirectSubclassOfObject [
+MtClassMetricsTest >> testDepthInProjectStopsAtFirstDifferentProjectSuperclass [
 	| metrics |
 	metrics := MtClassMetrics on: MtClassMetricsFixtureInheritanceLevel3.
 	self assert: metrics depthInProject equals: 2
+]
+
+{ #category : 'private' }
+MtClassMetricsTest >> unpackagedSubclassOf: aClass [
+	"Answer an anonymous subclass of aClass whose #package answers nil."
+
+	| anonymous |
+	anonymous := aClass newAnonymousSubclass.
+	anonymous class compile: 'package ^ nil'.
+	^ anonymous
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testDepthInProjectOfUnpackagedClassIsZero [
+	| metrics |
+	metrics := MtClassMetrics on: (self unpackagedSubclassOf: MtClassMetricsFixtureProjectDepthLeaf).
+	self assert: metrics depthInProject equals: 0
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testDepthInProjectStopsAtUnpackagedSuperclass [
+	| unpackaged metrics |
+	unpackaged := self unpackagedSubclassOf: MtClassMetricsFixtureProjectDepthLeaf.
+	metrics := MtClassMetrics on: unpackaged newAnonymousSubclass.
+	self assert: metrics depthInProject equals: 0
 ]
 
 { #category : 'tests' }

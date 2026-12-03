@@ -50,7 +50,7 @@ metrics collectAll.          "all of the above as an MtMetricsResults (type #cla
 
 `on:` always measures a class, never a metaclass: passing `Point class` is the same as passing `Point`.
 
-`depthInProject` walks up the superclass chain and counts superclasses only while each one's package is in the same project as the class's own package. It stops at the first superclass from another project. A package's project is its name up to the first `-` (`Seaside-Core` → `Seaside`), or the whole name if it has no `-` (`Kernel` → `Kernel`). For example, `WAComponent`'s superclasses `WAPresenter`, `WAPainter` and `WAObject` are in Seaside, but `GRObject` is in Grease, so its `depthInProject` is 3. Unlike `inheritanceDepth`, it doesn't count the depth of the framework base classes a class builds on. `MtClassMetrics projectNameOf: 'Seaside-Core'` answers the project name.
+`depthInProject` walks up the superclass chain and counts superclasses only while each one's package is in the same project as the class's own package. It stops at the first superclass from another project, or at one without a package; a class without a package answers 0. A package's project is its name up to the first `-` (`Seaside-Core` → `Seaside`), or the whole name if it has no `-` (`Kernel` → `Kernel`). For example, `WAComponent`'s superclasses `WAPresenter`, `WAPainter` and `WAObject` are in Seaside, but `GRObject` is in Grease, so its `depthInProject` is 3. Unlike `inheritanceDepth`, it doesn't count the depth of the framework base classes a class builds on. `MtClassMetrics projectNameOf: 'Seaside-Core'` answers the project name.
 
 ### MtPackageMetrics
 
