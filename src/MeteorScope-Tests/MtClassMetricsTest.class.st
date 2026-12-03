@@ -1,5 +1,5 @@
 "
-I verify that MtClassMetrics correctly counts the methods and instance variables defined directly on a class, counts class-side methods, class variables, and class instance variables, measures the instance side when given a metaclass, and correctly reports inheritance depth across a known inheritance chain.
+I verify that MtClassMetrics correctly counts the methods and instance variables defined directly on a class, counts class-side methods, class variables, and class instance variables, measures the instance side when given a metaclass, correctly reports inheritance depth across a known inheritance chain, and reports the depth within the class's own project (#depthInProject) for a chain rooted on a superclass from another project.
 "
 Class {
 	#name : 'MtClassMetricsTest',
@@ -109,6 +109,55 @@ MtClassMetricsTest >> testInheritanceDepthTwoLevelsDeeper [
 ]
 
 { #category : 'tests' }
+MtClassMetricsTest >> testDepthInProjectAtProjectRoot [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureProjectDepthRoot.
+	self assert: metrics depthInProject equals: 0.
+	self assert: metrics inheritanceDepth equals: 3
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testDepthInProjectOneLevelDeeper [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureProjectDepthMiddle.
+	self assert: metrics depthInProject equals: 1
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testDepthInProjectTwoLevelsDeeper [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureProjectDepthLeaf.
+	self assert: metrics depthInProject equals: 2
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testDepthInProjectOnMetaclassMeasuresInstanceSide [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureProjectDepthLeaf class.
+	self assert: metrics depthInProject equals: 2
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testDepthInProjectDirectSubclassOfObject [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureInheritanceLevel3.
+	self assert: metrics depthInProject equals: 2
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testProjectNameOfPackageNameWithHyphens [
+	self assert: (MtClassMetrics projectNameOf: 'Seaside-Core') equals: 'Seaside'.
+	self
+		assert: (MtClassMetrics projectNameOf: 'MeteorScope-Tests-PackageFixture')
+		equals: 'MeteorScope'
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testProjectNameOfPackageNameWithoutHyphen [
+	self assert: (MtClassMetrics projectNameOf: 'Kernel') equals: 'Kernel'
+]
+
+{ #category : 'tests' }
 MtClassMetricsTest >> testCollectAll [
 	| results |
 	results := (MtClassMetrics on: MtClassMetricsFixtureWithVariables) collectAll.
@@ -119,6 +168,7 @@ MtClassMetricsTest >> testCollectAll [
 					 (#numberOfMethods -> 2).
 					 (#numberOfVariables -> 3).
 					 (#inheritanceDepth -> 2).
+					 (#depthInProject -> 0).
 					 (#numberOfClassMethods -> 0).
 					 (#numberOfClassVariables -> 0).
 					 (#numberOfClassInstanceVariables -> 0) })
@@ -135,6 +185,7 @@ MtClassMetricsTest >> testCollectAllWithClassSideVariables [
 					 (#numberOfMethods -> 0).
 					 (#numberOfVariables -> 0).
 					 (#inheritanceDepth -> 2).
+					 (#depthInProject -> 0).
 					 (#numberOfClassMethods -> 1).
 					 (#numberOfClassVariables -> 3).
 					 (#numberOfClassInstanceVariables -> 2) })
