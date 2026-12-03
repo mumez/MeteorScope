@@ -129,6 +129,7 @@ MtMetricsCollectorTest >> testDefinedClassResults [
 					 (#numberOfMethods -> 2).
 					 (#numberOfVariables -> 0).
 					 (#inheritanceDepth -> 2).
+					 (#depthInProject -> 0).
 					 (#numberOfClassMethods -> 1).
 					 (#numberOfClassVariables -> 0).
 					 (#numberOfClassInstanceVariables -> 0) }).
