@@ -156,3 +156,107 @@ MtClassMetricsTest >> testCollectAllOnMetaclassSetsInstanceSideSubject [
 		assert: results subject
 		identicalTo: MtClassMetricsFixtureWithClassSideVariables
 ]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testDefaultFFITypeRoots [
+	| metrics expected |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureEmpty.
+	expected := #( #ExternalStructure #FFIEnumeration )
+		            select: [ :each | Smalltalk globals includesKey: each ]
+		            thenCollect: [ :each | Smalltalk globals at: each ].
+	self assert: metrics ffiTypeRoots asArray equals: expected asArray
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testIsFFITypeDirectSubclass [
+	| metrics |
+	metrics := MtClassMetrics on: MtScoreExclusionFixtureFFIType.
+	metrics ffiTypeRoots: { MtScoreExclusionFixtureFFIRoot }.
+	self assert: metrics isFFIType
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testIsFFITypeIndirectSubclass [
+	| metrics |
+	metrics := MtClassMetrics on: MtScoreExclusionFixtureFFITypeLeaf.
+	metrics ffiTypeRoots: { MtClassMetricsFixtureEmpty. MtScoreExclusionFixtureFFIRoot }.
+	self assert: metrics isFFIType
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testIsFFITypeExcludesRootItself [
+	| metrics |
+	metrics := MtClassMetrics on: MtScoreExclusionFixtureFFIRoot.
+	metrics ffiTypeRoots: { MtScoreExclusionFixtureFFIRoot }.
+	self deny: metrics isFFIType
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testIsFFITypeUnrelatedClass [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureWithVariables.
+	metrics ffiTypeRoots: { MtScoreExclusionFixtureFFIRoot }.
+	self deny: metrics isFFIType
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testIsFFITypeOnOrdinaryClassWithDefaultRoots [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureWithVariables.
+	self deny: metrics isFFIType
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testFFITypeIsExcludedFromScore [
+	| metrics |
+	metrics := MtClassMetrics on: MtScoreExclusionFixtureFFIType.
+	metrics ffiTypeRoots: { MtScoreExclusionFixtureFFIRoot }.
+	self assert: metrics isExcludedFromScore.
+	self assert: metrics exclusionReasons equals: #( #ffiType )
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testFFITypeIsExcludedFromScoreOnMetaclass [
+	| metrics |
+	metrics := MtClassMetrics on: MtScoreExclusionFixtureFFITypeLeaf class.
+	metrics ffiTypeRoots: { MtScoreExclusionFixtureFFIRoot }.
+	self assert: metrics isExcludedFromScore.
+	self assert: metrics exclusionReasons equals: #( #ffiType )
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testOrdinaryClassIsNotExcludedFromScore [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureWithVariables.
+	self deny: metrics isExcludedFromScore.
+	self assert: metrics exclusionReasons isEmpty
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testIsSharedPool [
+	| metrics |
+	metrics := MtClassMetrics on: MtScoreExclusionFixtureSharedPool.
+	self assert: metrics isSharedPool
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testIsSharedPoolOnMetaclass [
+	| metrics |
+	metrics := MtClassMetrics on: MtScoreExclusionFixtureSharedPool class.
+	self assert: metrics isSharedPool
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testIsSharedPoolOnOrdinaryClass [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables.
+	self deny: metrics isSharedPool
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testSharedPoolIsNotExcludedFromScore [
+	| metrics |
+	metrics := MtClassMetrics on: MtScoreExclusionFixtureSharedPool.
+	self deny: metrics isExcludedFromScore.
+	self assert: metrics exclusionReasons isEmpty
+]

@@ -25,7 +25,7 @@ Edit `.st` files → import into the image → run tests.
 
 ## Conventions
 
-- Class prefix `Mt`. Method categories used: `instance creation`, `accessing`, `metrics` (metric-computing messages on the facades), `constants`, `actions`, `private`, `tests`, `examples`.
+- Class prefix `Mt`. Method categories used: `instance creation`, `accessing`, `metrics` (metric-computing messages on the facades), `testing` (non-metric predicates such as the score exclusion rules), `constants`, `actions`, `private`, `tests`, `examples`.
 - Every class carries a CRC-style class comment (Responsibility / Collaborators / Public API / Example / Internal Representation).
 - Tests measure dedicated fixture classes in `MeteorScope-Tests` (`*Fixture*`) whose methods have known metric values, rather than system classes. Add or extend a fixture when adding a metric. Package metrics measure the dedicated `MeteorScope-Tests-PackageFixture` package, which defines `MtPackageMetricsFixture*` classes and extends the empty `MtPackageMetricsFixtureExtensionTarget*` classes in `MeteorScope-Tests`; adding classes or methods to it changes the expected values in `MtPackageMetricsTest` and `MtMetricsCollectorTest`.
 - `BaselineOfMeteorScope` groups: `Core`, `Tests`, `all`, `default` (= Core). Register new packages there.
