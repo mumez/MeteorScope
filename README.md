@@ -101,6 +101,28 @@ results children.             "nested results; empty for a standalone collectAll
 
 `children` is only filled by `MtMetricsCollector` (below), which links results into a tree.
 
+### Score exclusions
+
+`MtMethodMetrics` and `MtClassMetrics` also tell which subjects a score should not penalize, so that data or VM-specific code does not skew the size metrics. These are `testing` messages, not metrics: `collectAll` does not include them.
+
+```smalltalk
+metrics := MtMethodMetrics on: (ClassA >> #methodA).
+metrics isExcludedFromScore.   "true if any rule below applies"
+metrics exclusionReasons.      "the matching rules, e.g. #(#noStatements #primitive); empty if none"
+metrics isLiteralOnly.         "#literalOnly: every statement (ignoring ^) is a literal, literal array, or brace array of literals (nesting allowed)"
+metrics hasNoStatements.       "#noStatements: empty or comment-only method"
+metrics isPrimitive.           "#primitive: has a <primitive: ...> pragma, even with fallback code"
+metrics isFFICall.             "#ffiCall: sends a selector beginning with ffiCall"
+
+metrics := MtClassMetrics on: ClassA.
+metrics isExcludedFromScore.   "true for FFI type classes"
+metrics exclusionReasons.      "#(#ffiType) or #()"
+metrics isFFIType.             "#ffiType: subclass of ExternalStructure or FFIEnumeration (see ffiTypeRoots / ffiTypeRoots:)"
+metrics isSharedPool.          "subclass of SharedPool: only its class-side state is exempt, so it is not in exclusionReasons"
+```
+
+An excluded method is meant to be left out of method-level scoring only; it still counts toward its class's `numberOfMethods` / `numberOfClassMethods`. An excluded class is left out of scoring as a whole. Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
+
 ### MtMetricsCollector
 
 Collects every metric for each package whose name matches a pattern, for every class in it, and for every method it owns, as a tree of `MtMetricsResults`.

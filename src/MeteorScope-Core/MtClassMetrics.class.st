@@ -10,9 +10,14 @@ Responsibility:
 - Report the number of class variables declared directly on a class (#numberOfClassVariables)
 - Report the number of class instance variables declared directly on a class (#numberOfClassInstanceVariables)
 - Collect all of the above into an MtMetricsResults of type #class (#collectAll, inherited from MtMetrics)
+- Tell whether a class is excluded from scoring as a whole (#isExcludedFromScore, #exclusionReasons): FFI type classes, i.e. subclasses of ExternalStructure or FFIEnumeration
+- Tell whether a class is a SharedPool subclass (#isSharedPool), whose class-side state is exempt from scoring while the class itself is still scored
+- These are 'testing' messages, not metrics, so #collectAll leaves them out
 
 Collaborators:
 - Class: the subject being measured; its metaclass (#classSide) supplies the class-side methods and class instance variables
+- ExternalStructure, FFIEnumeration: the default FFI type roots, looked up by name so that I also work in images without FFI
+- SharedPool: the superclass of shared pools
 - Package: the packages of the class and its superclasses decide which project each belongs to (#depthInProject)
 - MtMetricsResults: created with our #resultsType (#class) and #subject
 
@@ -28,6 +33,11 @@ Public API and Key Messages:
 - #numberOfClassInstanceVariables - number of locally declared class instance variables
 - #subject - the measured Class (always the instance side)
 - #collectAll - an MtMetricsResults (type #class) holding {metric selector -> value} for every metric above
+- #isFFIType - true if the class inherits from any of #ffiTypeRoots (the roots themselves are not FFI types)
+- #isSharedPool - true if the class inherits from SharedPool
+- #exclusionReasons - #(#ffiType) for an FFI type class, otherwise empty (a shared pool is only partially exempt, so it is not listed)
+- #isExcludedFromScore - true if any class-level exclusion rule applies
+- #ffiTypeRoots / #ffiTypeRoots: - the classes whose subclasses count as FFI types; defaults to ExternalStructure and FFIEnumeration when they exist
 
 Example:
   metrics := MtClassMetrics on: OrderedCollection.
@@ -39,17 +49,21 @@ Example:
   metrics numberOfClassVariables.
   metrics numberOfClassInstanceVariables.
   metrics collectAll.
+  metrics isExcludedFromScore.
+  metrics isSharedPool.
 
 Passing a metaclass measures its instance side, so (MtClassMetrics on: Point class) is the same as (MtClassMetrics on: Point).
 
 Internal Representation:
 - targetClass - the Class being measured (always the instance side)
+- ffiTypeRoots - the FFI type root classes; nil until first used, then the defaults unless set with #ffiTypeRoots:
 "
 Class {
 	#name : 'MtClassMetrics',
 	#superclass : 'MtMetrics',
 	#instVars : [
-		'targetClass'
+		'targetClass',
+		'ffiTypeRoots'
 	],
 	#category : 'MeteorScope-Core',
 	#package : 'MeteorScope-Core'
@@ -118,6 +132,51 @@ MtClassMetrics >> numberOfClassVariables [
 { #category : 'metrics' }
 MtClassMetrics >> numberOfClassInstanceVariables [
 	^ self targetClass class instVarNames size
+]
+
+{ #category : 'testing' }
+MtClassMetrics >> isFFIType [
+	^ self ffiTypeRoots anySatisfy: [ :each |
+		  self targetClass inheritsFrom: each ]
+]
+
+{ #category : 'testing' }
+MtClassMetrics >> isSharedPool [
+	^ self targetClass inheritsFrom: SharedPool
+]
+
+{ #category : 'testing' }
+MtClassMetrics >> exclusionReasons [
+	^ self isFFIType
+		  ifTrue: [ #( #ffiType ) ]
+		  ifFalse: [ #(  ) ]
+]
+
+{ #category : 'testing' }
+MtClassMetrics >> isExcludedFromScore [
+	^ self exclusionReasons notEmpty
+]
+
+{ #category : 'accessing' }
+MtClassMetrics >> ffiTypeRoots [
+	^ ffiTypeRoots ifNil: [ ffiTypeRoots := self defaultFFITypeRoots ]
+]
+
+{ #category : 'accessing' }
+MtClassMetrics >> ffiTypeRoots: aCollectionOfClasses [
+	ffiTypeRoots := aCollectionOfClasses
+]
+
+{ #category : 'constants' }
+MtClassMetrics >> ffiTypeRootNames [
+	^ #( #ExternalStructure #FFIEnumeration )
+]
+
+{ #category : 'private' }
+MtClassMetrics >> defaultFFITypeRoots [
+	^ self ffiTypeRootNames
+		  select: [ :each | Smalltalk globals includesKey: each ]
+		  thenCollect: [ :each | Smalltalk globals at: each ]
 ]
 
 { #category : 'accessing' }
