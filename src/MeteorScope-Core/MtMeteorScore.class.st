@@ -153,24 +153,30 @@ MtMeteorScore >> isTargetMethod: aCompiledMethod [
 
 { #category : 'private' }
 MtMeteorScore >> methodEntryFor: aRule in: aCollectionOfMethodMetrics [
-	| worst worstValue others |
+	"Find the worst graded method for aRule and count the other methods graded b or above, then build the breakdown entry; answer nil if no method is graded."
+
+	| worstMetrics worstValue others |
 	worstValue := 0.
 	others := 0.
 	aCollectionOfMethodMetrics do: [ :each |
 		| value |
 		value := aRule valueIn: each.
 		(aRule isAtLeastB: value) ifTrue: [ others := others + 1 ].
-		((aRule gradeOf: value) notNil and: [ worst isNil or: [ value > worstValue ] ])
+		((aRule gradeOf: value) notNil and: [ worstMetrics isNil or: [ value > worstValue ] ])
 			ifTrue: [
-				worst := each.
+				worstMetrics := each.
 				worstValue := value ] ].
-	worst ifNil: [ ^ nil ].
+	worstMetrics ifNil: [ ^ nil ].
 	(aRule isAtLeastB: worstValue) ifTrue: [ others := others - 1 ].
-	^ self methodEntryFor: aRule worst: worst subject value: worstValue others: others
+	^ self
+		  breakdownEntryFor: aRule
+		  worstMethod: worstMetrics subject
+		  value: worstValue
+		  others: others
 ]
 
 { #category : 'private' }
-MtMeteorScore >> methodEntryFor: aRule worst: aCompiledMethod value: aNumber others: aCount [
+MtMeteorScore >> breakdownEntryFor: aRule worstMethod: aCompiledMethod value: aNumber others: aCount [
 	^ Dictionary newFrom: {
 			  (#unit -> #method).
 			  (#value -> aNumber).
@@ -224,5 +230,5 @@ MtMeteorScore >> targetMethods [
 	self isExcludedFromScore ifTrue: [ ^ #(  ) ].
 	^ { self targetClass. self targetClass classSide } flatCollect: [ :behavior |
 		  (behavior methods select: [ :each | self isTargetMethod: each ])
-			  asSortedCollection: [ :a :b | a selector <= b selector ] ]
+			  asSortedCollection: [ :a :b | a selector < b selector ] ]
 ]

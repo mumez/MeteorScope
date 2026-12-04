@@ -32,6 +32,7 @@ Example:
   rule valueIn: (MtMethodMetrics on: OrderedCollection >> #add:).
 
 Internal Representation:
+- GradePoints (class variable) - the cached Dictionary {grade -> points} answered by #gradePoints (a 1, b 3, c 9)
 - name - the item name used as the key of MtMeteorScore >> #breakdown (e.g. #totalMethods)
 - unit - #class or #method
 - valueSelectors - an Array of unary selectors understood by the facade of my unit
@@ -50,9 +51,23 @@ Class {
 		'weight',
 		'exemptsSharedPools'
 	],
+	#classVars : [
+		'GradePoints'
+	],
 	#category : 'MeteorScope-Core',
 	#package : 'MeteorScope-Core'
 }
+
+{ #category : 'constants' }
+MtMeteorScoreRule class >> gradePoints [
+	"The points of each grade, shared by every rule and built once."
+
+	^ GradePoints ifNil: [
+		  GradePoints := Dictionary newFrom: {
+				                 (#a -> 1).
+				                 (#b -> 3).
+				                 (#c -> 9) } ]
+]
 
 { #category : 'instance creation' }
 MtMeteorScoreRule class >> name: aSymbol unit: aUnitSymbol valueSelectors: anArray thresholds: aThresholdArray [
@@ -89,10 +104,7 @@ MtMeteorScoreRule >> gradeOf: aNumber [
 
 { #category : 'constants' }
 MtMeteorScoreRule >> gradePoints [
-	^ Dictionary newFrom: {
-			  (#a -> 1).
-			  (#b -> 3).
-			  (#c -> 9) }
+	^ self class gradePoints
 ]
 
 { #category : 'testing' }
@@ -112,7 +124,7 @@ MtMeteorScoreRule >> isMethodRule [
 
 { #category : 'actions' }
 MtMeteorScoreRule >> methodItemPointsOf: worstValue othersAtLeastB: aCount [
-	^ (self pointsOf: worstValue) + (self spreadPointsFor: aCount) * self weight
+	^ ((self pointsOf: worstValue) + (self spreadPointsFor: aCount)) * self weight
 ]
 
 { #category : 'accessing' }
