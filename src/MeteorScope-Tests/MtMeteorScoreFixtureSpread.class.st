@@ -1,9 +1,9 @@
 "
-I am a fixture class with 30 instance methods of 5 arguments each, used to verify the cap on the method-item spread and the totalMethods class item in MtMeteorScore.
+I am a fixture class with 30 instance methods of 5 arguments each, used to verify the cap on the method-item spread and the totalMethods class item in MtMeteorScorer.
 
 Expected breakdown (score 13):
-- totalMethods: 30 methods -> grade a, 1 point
-- numberOfArguments: the worst method (#spread01:b:c:d:e:, the first by selector among equals) is grade b, 3 points, plus min(9, 0.5 x 29 other grade-b methods) = 9 -> 12 points
+- totalMethods: 30 methods -> low risk, 1 point
+- numberOfArguments: the worst method (#spread01:b:c:d:e:, the first by selector among equals) is middle risk, 3 points, plus min(9, 0.5 x 29 other middle-risk methods) = 9 -> 12 points
 "
 Class {
 	#name : 'MtMeteorScoreFixtureSpread',

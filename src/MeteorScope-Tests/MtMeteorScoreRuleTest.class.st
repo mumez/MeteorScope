@@ -1,5 +1,5 @@
 "
-I verify MtMeteorScoreRule: grading a value against the a/b/c thresholds (at and just below each boundary), the grade points with the overflow beyond c (+3 per doubling of c), the spread of a method item and its cap of 9, weighting, and reading a rule's value from a metrics facade (summing several selectors, counting a collection by its size).
+I verify MtMeteorScoreRule: grading a value against the low/middle/high risk thresholds (at and just below each boundary), the grade points with the overflow beyond the high threshold (+3 per doubling of it), the spread of a method item and its cap of 9, weighting, and reading a rule's value from a metrics facade (summing several selectors, counting a collection by its size).
 "
 Class {
 	#name : 'MtMeteorScoreRuleTest',
@@ -35,22 +35,22 @@ MtMeteorScoreRuleTest >> testAccessors [
 MtMeteorScoreRuleTest >> testGradeBoundaries [
 	| rule |
 	rule := self argumentsRule.
-	self assert: (rule gradeOf: 0) isNil.
-	self assert: (rule gradeOf: 3) isNil.
-	self assert: (rule gradeOf: 4) equals: #a.
-	self assert: (rule gradeOf: 5) equals: #b.
-	self assert: (rule gradeOf: 6) equals: #b.
-	self assert: (rule gradeOf: 7) equals: #c.
-	self assert: (rule gradeOf: 100) equals: #c
+	self assert: (rule riskGradeOf: 0) isNil.
+	self assert: (rule riskGradeOf: 3) isNil.
+	self assert: (rule riskGradeOf: 4) equals: #low.
+	self assert: (rule riskGradeOf: 5) equals: #middle.
+	self assert: (rule riskGradeOf: 6) equals: #middle.
+	self assert: (rule riskGradeOf: 7) equals: #high.
+	self assert: (rule riskGradeOf: 100) equals: #high
 ]
 
 { #category : 'tests' }
-MtMeteorScoreRuleTest >> testIsAtLeastB [
+MtMeteorScoreRuleTest >> testIsMiddleOrHighRisk [
 	| rule |
 	rule := self argumentsRule.
-	self deny: (rule isAtLeastB: 4).
-	self assert: (rule isAtLeastB: 5).
-	self assert: (rule isAtLeastB: 7)
+	self deny: (rule isMiddleOrHighRisk: 4).
+	self assert: (rule isMiddleOrHighRisk: 5).
+	self assert: (rule isMiddleOrHighRisk: 7)
 ]
 
 { #category : 'tests' }
@@ -66,7 +66,7 @@ MtMeteorScoreRuleTest >> testPointsAtGradeBoundaries [
 
 { #category : 'tests' }
 MtMeteorScoreRuleTest >> testPointsOverflowBeyondC [
-	"Each doubling of c adds 3 points: 7 -> 9, 14 -> 12, 28 -> 15, 56 -> 18."
+	"Each doubling of the high threshold adds 3 points: 7 -> 9, 14 -> 12, 28 -> 15, 56 -> 18."
 
 	| rule |
 	rule := self argumentsRule.
@@ -115,10 +115,10 @@ MtMeteorScoreRuleTest >> testClassItemPoints [
 MtMeteorScoreRuleTest >> testMethodItemPoints [
 	| rule |
 	rule := self argumentsRule.
-	self assert: (rule methodItemPointsOf: 14 othersAtLeastB: 3) equals: 13.5.
-	self assert: (rule methodItemPointsOf: 5 othersAtLeastB: 40) equals: 12.
+	self assert: (rule methodItemPointsOf: 14 consideringSpreadPointsFor: 3) equals: 13.5.
+	self assert: (rule methodItemPointsOf: 5 consideringSpreadPointsFor: 40) equals: 12.
 	rule weight: 2.0.
-	self assert: (rule methodItemPointsOf: 14 othersAtLeastB: 3) equals: 27
+	self assert: (rule methodItemPointsOf: 14 consideringSpreadPointsFor: 3) equals: 27
 ]
 
 { #category : 'tests' }
@@ -146,4 +146,12 @@ MtMeteorScoreRuleTest >> testValueInCountsCollectionBySize [
 		assert: (rule valueIn: (MtMethodMetrics on:
 					  MtInheritedVariableAnalyzerFixtureLeaf >> #accessBothInheritedVars))
 		equals: 2
+]
+
+{ #category : 'tests' }
+MtMeteorScoreRuleTest >> testGradePoints [
+	self
+		assert: MtMeteorScoreRule gradePoints
+		equals: { (#low -> 1). (#middle -> 3). (#high -> 9) } asDictionary.
+	self assert: self argumentsRule gradePoints identicalTo: MtMeteorScoreRule gradePoints
 ]

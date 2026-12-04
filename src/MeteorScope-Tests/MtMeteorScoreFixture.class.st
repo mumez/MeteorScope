@@ -1,11 +1,11 @@
 "
-I am a fixture class with known meteor score items, used to verify MtMeteorScore on both the instance side and the class side.
+I am a fixture class with known meteor score items, used to verify MtMeteorScorer on both the instance side and the class side.
 
 Expected breakdown (score 16):
-- numberOfVariables: 5 instance variables -> grade a, 1 point
-- classSideState: 3 class variables -> grade a, 1 point
-- numberOfArguments: worst is #args14:... (14 arguments, grade c plus one doubling = 12 points), plus 0.5 for each of the two other methods graded b or above (#args5:... on the instance side and #classArgs7:... on the class side) -> 13 points; #args4:... is only grade a, so it does not add to the spread
-- nestingDepth: worst is the class-side #classNestedThreeLevels: (depth 3, grade a) -> 1 point
+- numberOfVariables: 5 instance variables -> low risk, 1 point
+- classSideState: 3 class variables -> low risk, 1 point
+- numberOfArguments: worst is #args14:... (14 arguments, high risk plus one doubling = 12 points), plus 0.5 for each of the two other methods graded middle or high risk (#args5:... on the instance side and #classArgs7:... on the class side) -> 13 points; #args4:... is only low risk, so it does not add to the spread
+- nestingDepth: worst is the class-side #classNestedThreeLevels: (depth 3, low risk) -> 1 point
 
 Deliberately ignored method: #excludedPrimitiveNestedSixLevels: is a primitive method (excluded from scoring), so its nesting depth of 6 must not count.
 
