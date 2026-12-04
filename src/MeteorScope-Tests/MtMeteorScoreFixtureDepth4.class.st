@@ -1,0 +1,9 @@
+"
+I am a fixture class, a direct subclass of MtMeteorScoreFixtureDepth3, so my depthInProject is 4 (MtMeteorScoreFixtureDepth3, MtClassMetricsFixtureProjectDepthLeaf, MtClassMetricsFixtureProjectDepthMiddle and MtClassMetricsFixtureProjectDepthRoot are all in MeteorScope). Used to verify that MtMeteorScore grades the depthInProject item: grade a, 1 point, and nothing else.
+"
+Class {
+	#name : 'MtMeteorScoreFixtureDepth4',
+	#superclass : 'MtMeteorScoreFixtureDepth3',
+	#category : 'MeteorScope-Tests',
+	#package : 'MeteorScope-Tests'
+}
