@@ -19,14 +19,15 @@ Metacello new
 	load: 'all'.
 ```
 
-Or import the packages directly into the image (e.g. via the `smalltalk-interop` MCP server's `import_package`, pointing at `src/`): `BaselineOfMeteorScope`, `MeteorScope-Core`, `MeteorScope-Tests`, then `MeteorScope-Tests-PackageFixture`.
+Or import the packages directly into the image (e.g. via the `smalltalk-interop` MCP server's `import_package`, pointing at `src/`): `BaselineOfMeteorScope`, `MeteorScope-Core`, `MeteorScope-Scorer`, `MeteorScope-Tests`, then `MeteorScope-Tests-PackageFixture`.
 
 ## Package structure
 
 | Package | Role |
 |---|---|
-| `BaselineOfMeteorScope` | Metacello baseline; defines the `Core`, `Tests`, `all`, and `default` groups |
+| `BaselineOfMeteorScope` | Metacello baseline; defines the `Core`, `Scorer`, `Tests`, `all`, and `default` (= `Core` + `Scorer`) groups |
 | `MeteorScope-Core` | The metrics implementation |
+| `MeteorScope-Scorer` | The meteor score (`MtMeteorScorer`, its rules and score entries), built on the metrics |
 | `MeteorScope-Tests` | SUnit tests and fixtures |
 | `MeteorScope-Tests-PackageFixture` | Fixture package measured by `MtPackageMetricsTest` and `MtMetricsCollectorTest` |
 
@@ -122,6 +123,51 @@ metrics isSharedPool.          "subclass of SharedPool: only its class-side stat
 ```
 
 An excluded method is meant to be left out of method-level scoring only; it still counts toward its class's `numberOfMethods` / `numberOfClassMethods`. An excluded class is left out of scoring as a whole. Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
+
+### MtMeteorScorer
+
+The meteor score of a single class: a penalty score that is 0 when nothing stands out and grows with the size and complexity that make the class a good place to start refactoring.
+
+```smalltalk
+meteor := MtMeteorScorer on: PNGReadWriter.
+meteor score.                  "sum of the item points, e.g. 48"
+meteor breakdown.              "{item name -> score entry} for the penalized items only"
+(meteor breakdown at: #linesOfCode) worstSelector.   "#copyPixelsGray:"
+(meteor breakdown at: #linesOfCode) asDictionary.
+"=> a Dictionary like {#unit -> #method. #value -> 66. #riskGrade -> #high. #points -> 18.0. #weight -> 1.0.
+    #worstSelector -> #copyPixelsGray:. #worstSide -> #instance. #otherMiddleOrHighRiskMethodsCount -> 20}"
+meteor targetMethods.          "the methods the method items look at"
+meteor isExcludedFromScore.    "true for traits and FFI type classes (score 0, empty breakdown)"
+meteor exclusionReasons.       "#(#trait), #(#ffiType) or #()"
+```
+
+Items and thresholds (a value at or above a threshold earns that risk grade):
+
+| Item | Unit | low | middle | high | Value |
+|---|---|---|---|---|---|
+| `totalMethods` | class | 30 | 50 | 100 | `numberOfMethods` + `numberOfClassMethods` |
+| `numberOfVariables` | class | 5 | 8 | 12 | |
+| `classSideState` | class | 3 | 6 | 10 | `numberOfClassVariables` + `numberOfClassInstanceVariables`; SharedPool subclasses are exempt |
+| `depthInProject` | class | 4 | 5 | 7 | |
+| `linesOfCode` | method | 20 | 25 | 50 | |
+| `numberOfArguments` | method | 4 | 5 | 7 | |
+| `numberOfTemporaryVariables` | method | 5 | 7 | 10 | |
+| `nestingDepth` | method | 3 | 4 | 6 | |
+| `numberOfIfTrueIfFalse` | method | 3 | 4 | 6 | |
+| `numInheritedVariables` | method | 3 | 5 | 8 | `inheritedVariables size` |
+
+Points:
+
+- Risk grades are `#low`, `#middle` and `#high` (`riskGradeOf:`), worth 1, 3 and 9 points. Beyond the high threshold, each doubling of it adds 3 (`3 * floor(log2(value / high))`), e.g. 14 arguments → 12.
+- A class item earns the points of the class's value.
+- A method item earns the points of the worst target method (overflow included) plus 0.5 for each other target method graded middle or high risk, capped at 9. One method may be penalized by several items. Among equally bad methods, the worst is the first in `targetMethods` order (instance side first, then by selector).
+- Each item's points are multiplied by its rule's weight (1.0 by default); `score` is the sum of the items.
+- Target methods are the instance-side and class-side methods that belong to the class's own package and do not come from a trait, minus those `MtMethodMetrics>>#isExcludedFromScore` rejects (see Score exclusions).
+- Passing a metaclass scores its instance side.
+
+Each item is an `MtMeteorScoreRule` (item name, unit, value selectors sent to `MtClassMetrics` / `MtMethodMetrics`, thresholds, weight). `MtMeteorScorer defaultRules` answers a fresh set; reweight or replace them with `rules` / `rules:`, e.g. `(meteor rules detect: [ :r | r name = #linesOfCode ]) weight: 2.0`. Each breakdown entry is an immutable `MtMeteorClassScoreEntry` or `MtMeteorMethodScoreEntry` (both subclasses of `MtMeteorScoreEntry`) with readers `ruleName`, `unit`, `value`, `riskGrade`, `points` and `weight`; method entries add `worstSelector`, `worstSide` and `otherMiddleOrHighRiskMethodsCount`. An entry's `asDictionary` holds only Symbols and Numbers, so it converts directly to STON or JSON.
+
+To build rules of your own, use the factories `MtMeteorScorer classRule:selectors:thresholds:`, `classRule:selectors:thresholds:exemptsSharedPools:` and `methodRule:selectors:thresholds:`. `exemptsSharedPools` is false unless given; the default rules set it only for `classSideState`.
 
 ### MtMetricsCollector
 
