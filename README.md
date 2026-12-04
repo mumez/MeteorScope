@@ -123,6 +123,48 @@ metrics isSharedPool.          "subclass of SharedPool: only its class-side stat
 
 An excluded method is meant to be left out of method-level scoring only; it still counts toward its class's `numberOfMethods` / `numberOfClassMethods`. An excluded class is left out of scoring as a whole. Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
 
+### MtMeteorScore
+
+The meteor score of a single class: a penalty score that is 0 when nothing stands out and grows with the size and complexity that make the class a good place to start refactoring.
+
+```smalltalk
+meteor := MtMeteorScore on: PNGReadWriter.
+meteor score.                  "sum of the item points, e.g. 48"
+meteor breakdown.              "{item name -> entry} for the penalized items only"
+meteor breakdown at: #linesOfCode.
+"=> a Dictionary like {#unit -> #method. #value -> 66. #grade -> #c. #points -> 18.0. #weight -> 1.0.
+    #worstSelector -> #copyPixelsGray:. #worstSide -> #instance. #othersAtLeastB -> 20}"
+meteor targetMethods.          "the methods the method items look at"
+meteor isExcludedFromScore.    "true for traits and FFI type classes (score 0, empty breakdown)"
+meteor exclusionReasons.       "#(#trait), #(#ffiType) or #()"
+```
+
+Items and thresholds (a value at or above a threshold earns that grade):
+
+| Item | Unit | a | b | c | Value |
+|---|---|---|---|---|---|
+| `totalMethods` | class | 30 | 50 | 100 | `numberOfMethods` + `numberOfClassMethods` |
+| `numberOfVariables` | class | 5 | 8 | 12 | |
+| `classSideState` | class | 3 | 6 | 10 | `numberOfClassVariables` + `numberOfClassInstanceVariables`; SharedPool subclasses are exempt |
+| `depthInProject` | class | 4 | 5 | 7 | |
+| `linesOfCode` | method | 20 | 25 | 50 | |
+| `numberOfArguments` | method | 4 | 5 | 7 | |
+| `numberOfTemporaryVariables` | method | 5 | 7 | 10 | |
+| `nestingDepth` | method | 3 | 4 | 6 | |
+| `numberOfIfTrueIfFalse` | method | 3 | 4 | 6 | |
+| `numInheritedVariables` | method | 3 | 5 | 8 | `inheritedVariables size` |
+
+Points:
+
+- Grade points are a = 1, b = 3, c = 9. Beyond c, each doubling of the c threshold adds 3 (`3 * floor(log2(value / c))`), e.g. 14 arguments → 12.
+- A class item earns the points of the class's value.
+- A method item earns the points of the worst target method (overflow included) plus 0.5 for each other target method graded b or above, capped at 9. One method may be penalized by several items. Among equally bad methods, the worst is the first in `targetMethods` order (instance side first, then by selector).
+- Each item's points are multiplied by its rule's weight (1.0 by default); `score` is the sum of the items.
+- Target methods are the instance-side and class-side methods that belong to the class's own package and do not come from a trait, minus those `MtMethodMetrics>>#isExcludedFromScore` rejects (see Score exclusions).
+- Passing a metaclass scores its instance side.
+
+Each item is an `MtMeteorScoreRule` (item name, unit, value selectors sent to `MtClassMetrics` / `MtMethodMetrics`, thresholds, weight). `MtMeteorScore defaultRules` answers a fresh set; reweight or replace them with `rules` / `rules:`, e.g. `(meteor rules detect: [ :r | r name = #linesOfCode ]) weight: 2.0`. The breakdown holds only Symbols and Numbers, so it converts directly to STON or JSON.
+
 ### MtMetricsCollector
 
 Collects every metric for each package whose name matches a pattern, for every class in it, and for every method it owns, as a tree of `MtMetricsResults`.
