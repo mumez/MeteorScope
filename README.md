@@ -153,7 +153,7 @@ Items and thresholds (a value at or above a threshold earns that risk grade):
 
 | Item | Unit | low | middle | high | Value |
 |---|---|---|---|---|---|
-| `totalMethods` | class | 30 | 50 | 100 | `numberOfMethods` + `numberOfClassMethods` |
+| `totalMethods` | class | 25 | 40 | 90 | `numberOfMethods` + `numberOfClassMethods` |
 | `numberOfVariables` | class | 5 | 8 | 12 | |
 | `classSideState` | class | 3 | 6 | 10 | `numberOfClassVariables` + `numberOfClassInstanceVariables`; SharedPool subclasses are exempt |
 | `depthInProject` | class | 4 | 5 | 7 | |
