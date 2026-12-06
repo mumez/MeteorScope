@@ -185,7 +185,7 @@ MtMeteorScorerTest >> testDefaultRules [
 		equals: #( #totalMethods #numberOfVariables #classSideState #depthInProject #linesOfCode #numberOfArguments #numberOfTemporaryVariables #nestingDepth #numberOfIfTrueIfFalse #numInheritedVariables ).
 	self
 		assert: (rules collect: [ :each | each thresholds ]) asArray
-		equals: #( #( 30 50 100 ) #( 5 8 12 ) #( 3 6 10 ) #( 4 5 7 ) #( 20 25 50 ) #( 4 5 7 ) #( 5 7 10 ) #( 3 4 6 ) #( 3 4 6 ) #( 3 5 8 ) ).
+		equals: #( #( 25 40 90 ) #( 5 8 12 ) #( 3 6 10 ) #( 4 5 7 ) #( 20 25 50 ) #( 4 5 7 ) #( 5 7 10 ) #( 3 4 6 ) #( 3 4 6 ) #( 3 5 8 ) ).
 	self assert: (rules allSatisfy: [ :each | each weight = 1.0 ]).
 	self assert: ((rules select: [ :each | each isClassRule ]) collect: [ :each | each name ]) asArray equals: #( #totalMethods #numberOfVariables #classSideState #depthInProject ).
 	self assert: ((rules select: [ :each | each exemptsSharedPools ]) collect: [ :each | each name ]) asArray equals: #( #classSideState )

@@ -57,7 +57,7 @@ MtMeteorScorer class >> defaultRules [
 	"Thresholds (low middle high: a value at or above a threshold earns that risk grade) decided from a survey of Pharo 14.0 build 792 (the Pharo image plus Soil, Seaside and Toplo, measured 2026-12-03); see docs/internal-memo/meteor-score-survey-results.md. Every weight starts at 1.0."
 
 	^ {
-		  (self classRule: #totalMethods selectors: #( #numberOfMethods #numberOfClassMethods ) thresholds: #( 30 50 100 )).
+		  (self classRule: #totalMethods selectors: #( #numberOfMethods #numberOfClassMethods ) thresholds: #( 25 40 90 )).
 		  (self classRule: #numberOfVariables selectors: #( #numberOfVariables ) thresholds: #( 5 8 12 )).
 		  (self classRule: #classSideState selectors: #( #numberOfClassVariables #numberOfClassInstanceVariables ) thresholds: #( 3 6 10 ) exemptsSharedPools: true).
 		  (self classRule: #depthInProject selectors: #( #depthInProject ) thresholds: #( 4 5 7 )).
