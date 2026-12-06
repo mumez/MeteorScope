@@ -205,6 +205,17 @@ MtClassMetricsTest >> testVariableCountsSumToInstVarNames [
 ]
 
 { #category : 'tests' }
+MtClassMetricsTest >> testTraitSlotNamesHoldOnlyTraitSlots [
+	"The sum invariant above only checks a partition of instVarNames. Check the classification itself: on the class side, #traitComposition slots also lists the slots of Class, which must not be taken for trait slots."
+
+	| metrics fixture |
+	fixture := MtInheritedVariableAnalyzerFixtureTraitUser.
+	metrics := MtClassMetrics on: fixture.
+	self assert: (metrics traitSlotNamesOf: fixture) equals: #( #traitVar ) asSet.
+	self assert: (metrics traitSlotNamesOf: fixture class) equals: #( #traitClassVar ) asSet
+]
+
+{ #category : 'tests' }
 MtClassMetricsTest >> testOnMetaclassMeasuresInstanceSide [
 	| metrics |
 	metrics := MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables class.

@@ -208,9 +208,10 @@ MtClassMetrics >> foreignExtensionMethodsCountOf: aBehavior [
 
 { #category : 'private' }
 MtClassMetrics >> traitSlotNamesOf: aBehavior [
-	"Answer the names of the slots aBehavior gets from its trait composition. On the class side the composition also lists the slots of Class itself, so callers match by name rather than by count."
+	"Answer the names of the slots the traits of aBehavior define. Take them from the traits themselves rather than from #traitComposition slots, which on the class side also lists the slots of Class (name, format, ...), so that the answer holds only trait slots."
 
-	^ (aBehavior traitComposition slots collect: [ :each | each name ]) asSet
+	^ (aBehavior traitComposition allTraits
+		   flatCollect: [ :each | each localSlots collect: [ :slot | slot name ] ]) asSet
 ]
 
 { #category : 'private' }
