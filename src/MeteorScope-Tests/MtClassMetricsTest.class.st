@@ -1,5 +1,5 @@
 "
-I verify that MtClassMetrics correctly counts the methods and instance variables defined directly on a class, counts class-side methods, class variables, and class instance variables, measures the instance side when given a metaclass, correctly reports inheritance depth across a known inheritance chain, and reports the depth within the class's own project (#depthInProject) for a chain rooted on a superclass from another project.
+I verify that MtClassMetrics correctly counts the methods and instance variables defined directly on a class by its own package (leaving out trait-provided methods and slots and extension methods from other packages, which it reports separately, so that each side's counts add up to its selectors and instVarNames), counts class-side methods, class variables, and class instance variables, measures the instance side when given a metaclass, correctly reports inheritance depth across a known inheritance chain, and reports the depth within the class's own project (#depthInProject) for a chain rooted on a superclass from another project.
 "
 Class {
 	#name : 'MtClassMetricsTest',
@@ -76,6 +76,132 @@ MtClassMetricsTest >> testNumberOfClassInstanceVariablesWhenEmpty [
 	| metrics |
 	metrics := MtClassMetrics on: MtClassMetricsFixtureEmpty.
 	self assert: metrics numberOfClassInstanceVariables equals: 0
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfMethodsExcludesTraitMethods [
+	| metrics |
+	metrics := MtClassMetrics on: MtInheritedVariableAnalyzerFixtureTraitUser.
+	self assert: metrics numberOfMethods equals: 1.
+	self assert: metrics numberOfTraitMethods equals: 0.
+	self assert: metrics numberOfForeignExtensionMethods equals: 0
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfClassMethodsExcludesTraitMethods [
+	"Using a trait installs the TraitedClass methods on the class side; only #accessOwnTraitClassVar is the class's own. TraitedClass is the independent source of the expected trait method count."
+
+	| metrics |
+	metrics := MtClassMetrics on: MtInheritedVariableAnalyzerFixtureTraitUser.
+	self assert: metrics numberOfClassMethods equals: 1.
+	self
+		assert: metrics numberOfTraitClassMethods
+		equals: TraitedClass selectors size.
+	self assert: metrics numberOfForeignExtensionClassMethods equals: 0
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfTraitMethodsOnInstanceSide [
+	"#traitMethod comes from the trait; #ownMethod and #overriddenTraitMethod, which overrides the trait's, are the class's own."
+
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureTraitUser.
+	self assert: metrics numberOfTraitMethods equals: 1.
+	self assert: metrics numberOfMethods equals: 2.
+	self assert: metrics numberOfForeignExtensionMethods equals: 0
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testMethodOverridingTraitMethodIsOwn [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureTraitUser.
+	self assert: (metrics isOwnMethod: MtClassMetricsFixtureTraitUser >> #overriddenTraitMethod).
+	self deny: (metrics isOwnMethod: MtClassMetricsFixtureTraitUser >> #traitMethod)
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfVariablesExcludesTraitSlots [
+	| metrics |
+	metrics := MtClassMetrics on: MtInheritedVariableAnalyzerFixtureTraitUser.
+	self assert: metrics numberOfVariables equals: 0.
+	self assert: metrics numberOfTraitVariables equals: 1
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfClassInstanceVariablesExcludesTraitSlots [
+	| metrics |
+	metrics := MtClassMetrics on: MtInheritedVariableAnalyzerFixtureTraitUser.
+	self assert: metrics numberOfClassInstanceVariables equals: 0.
+	self assert: metrics numberOfTraitClassInstanceVariables equals: 1
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testTraitMetricsWithoutTraits [
+	| metrics |
+	metrics := MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables.
+	self assert: metrics numberOfTraitMethods equals: 0.
+	self assert: metrics numberOfTraitClassMethods equals: 0.
+	self assert: metrics numberOfTraitVariables equals: 0.
+	self assert: metrics numberOfTraitClassInstanceVariables equals: 0.
+	self assert: metrics numberOfClassInstanceVariables equals: 2
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfMethodsExcludesForeignExtensions [
+	"MtPackageMetricsFixtureExtensionTargetA only has extensions from MeteorScope-Tests-PackageFixture: one on each side."
+
+	| metrics |
+	metrics := MtClassMetrics on: MtPackageMetricsFixtureExtensionTargetA.
+	self assert: metrics numberOfMethods equals: 0.
+	self assert: metrics numberOfForeignExtensionMethods equals: 1.
+	self assert: metrics numberOfClassMethods equals: 0.
+	self assert: metrics numberOfForeignExtensionClassMethods equals: 1.
+	self assert: metrics numberOfTraitMethods equals: 0.
+	self assert: metrics numberOfTraitClassMethods equals: 0
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testNumberOfMethodsExcludesInstanceSideOnlyForeignExtension [
+	| metrics |
+	metrics := MtClassMetrics on: MtPackageMetricsFixtureExtensionTargetB.
+	self assert: metrics numberOfMethods equals: 0.
+	self assert: metrics numberOfForeignExtensionMethods equals: 1.
+	self assert: metrics numberOfClassMethods equals: 0.
+	self assert: metrics numberOfForeignExtensionClassMethods equals: 0
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testForeignExtensionMetricsOnMetaclassMeasureInstanceSide [
+	| metrics |
+	metrics := MtClassMetrics on: MtPackageMetricsFixtureExtensionTargetA class.
+	self assert: metrics numberOfForeignExtensionMethods equals: 1.
+	self assert: metrics numberOfForeignExtensionClassMethods equals: 1
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testMethodCountsSumToSelectors [
+	{ MtInheritedVariableAnalyzerFixtureTraitUser. MtClassMetricsFixtureTraitUser. MtPackageMetricsFixtureExtensionTargetA. MtPackageMetricsFixtureExtensionTargetB. MtClassMetricsFixtureWithClassSideVariables } do: [ :each |
+		| metrics |
+		metrics := MtClassMetrics on: each.
+		self
+			assert: metrics numberOfMethods + metrics numberOfTraitMethods + metrics numberOfForeignExtensionMethods
+			equals: each selectors size.
+		self
+			assert: metrics numberOfClassMethods + metrics numberOfTraitClassMethods + metrics numberOfForeignExtensionClassMethods
+			equals: each class selectors size ]
+]
+
+{ #category : 'tests' }
+MtClassMetricsTest >> testVariableCountsSumToInstVarNames [
+	{ MtInheritedVariableAnalyzerFixtureTraitUser. MtClassMetricsFixtureWithVariables. MtClassMetricsFixtureWithClassSideVariables } do: [ :each |
+		| metrics |
+		metrics := MtClassMetrics on: each.
+		self
+			assert: metrics numberOfVariables + metrics numberOfTraitVariables
+			equals: each instVarNames size.
+		self
+			assert: metrics numberOfClassInstanceVariables + metrics numberOfTraitClassInstanceVariables
+			equals: each class instVarNames size ]
 ]
 
 { #category : 'tests' }
@@ -196,7 +322,13 @@ MtClassMetricsTest >> testCollectAll [
 					 (#depthInProject -> 0).
 					 (#numberOfClassMethods -> 0).
 					 (#numberOfClassVariables -> 0).
-					 (#numberOfClassInstanceVariables -> 0) })
+					 (#numberOfClassInstanceVariables -> 0).
+					 (#numberOfTraitMethods -> 0).
+					 (#numberOfTraitClassMethods -> 0).
+					 (#numberOfForeignExtensionMethods -> 0).
+					 (#numberOfForeignExtensionClassMethods -> 0).
+					 (#numberOfTraitVariables -> 0).
+					 (#numberOfTraitClassInstanceVariables -> 0) })
 ]
 
 { #category : 'tests' }
@@ -213,7 +345,13 @@ MtClassMetricsTest >> testCollectAllWithClassSideVariables [
 					 (#depthInProject -> 0).
 					 (#numberOfClassMethods -> 1).
 					 (#numberOfClassVariables -> 3).
-					 (#numberOfClassInstanceVariables -> 2) })
+					 (#numberOfClassInstanceVariables -> 2).
+					 (#numberOfTraitMethods -> 0).
+					 (#numberOfTraitClassMethods -> 0).
+					 (#numberOfForeignExtensionMethods -> 0).
+					 (#numberOfForeignExtensionClassMethods -> 0).
+					 (#numberOfTraitVariables -> 0).
+					 (#numberOfTraitClassInstanceVariables -> 0) })
 ]
 
 { #category : 'tests' }
