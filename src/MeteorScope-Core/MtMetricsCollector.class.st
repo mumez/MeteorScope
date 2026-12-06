@@ -5,9 +5,9 @@ Responsibility:
 - Find the packages whose names match a case-insensitive #match:-style pattern (* matches any sequence, # any single character)
 - Collect package, class and method results with MtMetrics >> #collectAll, and link them via MtMetricsResults >> #addChild:
 - Answer the tree (#packageResults) and flat lists (#allClassResults, #allMethodResults) for later aggregation
-- Extended classes: a class the package only extends is included. Its results describe the whole class, but its children are only the methods this package owns, so its children size may differ from the class's method counts. Likewise, methods other packages add to a class this package defines are not its children.
+- Extended classes: a class the package only extends is included. Its results are those of MtClassMetrics, which counts the methods of the class's own package as #numberOfMethods / #numberOfClassMethods and other packages' extensions as #numberOfForeignExtensionMethods / #numberOfForeignExtensionClassMethods, but its children are only the methods this package owns, so its children size may differ from the class's method counts. Likewise, methods other packages add to a class this package defines are not its children.
 - Class side: class-side methods are children of the instance-side class result. There are no metaclass results.
-- Traits: methods a class gets from a trait are counted by its class metrics (#numberOfMethods, #numberOfClassMethods) but are not its children, since the trait's package owns them
+- Traits: methods a class gets from a trait are counted by its class metrics as #numberOfTraitMethods / #numberOfTraitClassMethods (not #numberOfMethods / #numberOfClassMethods) and are not its children, since the trait's package owns them
 - A class in several matched packages appears once per package in #allClassResults
 - Each package is collected once, even if given more than once
 

@@ -39,15 +39,23 @@ Size and inheritance metrics for a single class, covering both its instance side
 
 ```smalltalk
 metrics := MtClassMetrics on: OrderedCollection.
-metrics numberOfMethods.     "methods defined directly on the class"
-metrics numberOfVariables.   "instance variables declared directly on the class"
+metrics numberOfMethods.     "methods defined directly on the class by its own package, trait methods not included"
+metrics numberOfVariables.   "instance variables declared directly on the class, trait slots not included"
 metrics inheritanceDepth.    "number of superclasses above the class"
 metrics depthInProject.      "number of superclasses above the class within its own project"
-metrics numberOfClassMethods.            "class methods defined directly on the class"
+metrics numberOfClassMethods.            "class methods defined directly on the class by its own package, trait methods not included"
 metrics numberOfClassVariables.          "class variables declared directly on the class"
-metrics numberOfClassInstanceVariables.  "class instance variables declared directly on the class"
+metrics numberOfClassInstanceVariables.  "class instance variables declared directly on the class, trait slots not included"
+metrics numberOfTraitMethods.                  "instance-side methods that come from a trait"
+metrics numberOfTraitClassMethods.             "class-side methods that come from a trait (e.g. the TraitedClass methods)"
+metrics numberOfForeignExtensionMethods.       "instance-side extension methods from other packages"
+metrics numberOfForeignExtensionClassMethods.  "class-side extension methods from other packages"
+metrics numberOfTraitVariables.                "instance variables (slots) that come from a trait"
+metrics numberOfTraitClassInstanceVariables.   "class instance variables (slots) that come from a trait"
 metrics collectAll.          "all of the above as an MtMetricsResults (type #class)"
 ```
+
+The method and variable counts cover only what the class's own package defines; what traits and other packages contribute is reported separately. A method that comes from a trait (`isFromTrait`) counts as a trait method whatever its package; any other method whose package is not the class's package is a foreign extension; a method that overrides a trait method is the class's own. A class without a package is compared as is, the same criterion `MtMeteorScorer` uses for its target methods. So on each side, `selectors size` = own + trait + foreign extension methods, and `instVarNames size` = own + trait variables. `numberOfClassVariables` is not affected by traits.
 
 `on:` always measures a class, never a metaclass: passing `Point class` is the same as passing `Point`.
 
@@ -189,9 +197,9 @@ package results   (subject: a Package)                   sorted by package name
      └─ method results (subject: a CompiledMethod)        instance side, then class side, each sorted by selector
 ```
 
-- The classes of a package are its `definedOrExtendedClasses`. For an extended class, the class metrics describe the whole class, but only the methods the package owns are its children. Likewise, methods other packages add to a class the package defines are not its children.
+- The classes of a package are its `definedOrExtendedClasses`. For an extended class, the class metrics are those of `MtClassMetrics` (the class's own package's methods in `numberOfMethods` / `numberOfClassMethods`, other packages' extensions in `numberOfForeignExtensionMethods` / `numberOfForeignExtensionClassMethods`), but only the methods the package owns are its children. Likewise, methods other packages add to a class the package defines are not its children.
 - Class-side methods sit under the instance-side class result; there are no metaclass results.
-- Methods a class gets from a trait count toward its `numberOfMethods` / `numberOfClassMethods` but are not its children, since the trait's package owns them.
+- Methods a class gets from a trait count toward its `numberOfTraitMethods` / `numberOfTraitClassMethods` (not `numberOfMethods` / `numberOfClassMethods`) and are not its children, since the trait's package owns them.
 - A class shared by several matched packages appears once per package in `allClassResults`.
 
 ### MtNestingDepthAnalyzer

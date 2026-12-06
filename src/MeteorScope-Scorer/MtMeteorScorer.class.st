@@ -11,7 +11,7 @@ Responsibility:
 Collaborators:
 - MtMeteorScoreRule: one item each, with its value selectors, unit, thresholds and weight; MtMeteorScorer class >> #defaultRules builds the default set
 - MtMeteorClassScoreEntry, MtMeteorMethodScoreEntry (subclasses of MtMeteorScoreEntry): the score of one class or method item, kept in #breakdown
-- MtClassMetrics: supplies the class values, the FFI type and SharedPool tests, and the FFI type roots (#ffiTypeRoots:)
+- MtClassMetrics: supplies the class values, the FFI type and SharedPool tests, the FFI type roots (#ffiTypeRoots:) and the own-method test (#isOwnMethod:) that picks the target methods
 - MtMethodMetrics: supplies the method values and the method exclusion rules
 
 Public API and Key Messages:
@@ -147,9 +147,8 @@ MtMeteorScorer >> isExcludedFromScore [
 
 { #category : 'private' }
 MtMeteorScorer >> isTargetMethod: aCompiledMethod [
-	^ aCompiledMethod package == self targetClass package and: [
-		  aCompiledMethod isFromTrait not and: [
-			  (MtMethodMetrics on: aCompiledMethod) isExcludedFromScore not ] ]
+	^ (self classMetrics isOwnMethod: aCompiledMethod) and: [
+		  (MtMethodMetrics on: aCompiledMethod) isExcludedFromScore not ]
 ]
 
 { #category : 'private' }

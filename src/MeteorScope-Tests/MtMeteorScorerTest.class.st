@@ -87,6 +87,16 @@ MtMeteorScorerTest >> testTraitMethodsAreNotScored [
 ]
 
 { #category : 'tests' }
+MtMeteorScorerTest >> testTotalMethodsLeavesOutTraitMethods [
+	"The TraitedClass methods installed on the class side come from a trait, so only #ownMethod and nothing on the class side count."
+
+	| meteor rule |
+	meteor := MtMeteorScorer on: MtMeteorScoreFixtureTraitUser.
+	rule := meteor rules detect: [ :each | each name = #totalMethods ].
+	self assert: (rule valueIn: meteor classMetrics) equals: 1
+]
+
+{ #category : 'tests' }
 MtMeteorScorerTest >> testMethodsOfOtherPackagesAreNotScored [
 	"MtPackageMetricsFixtureExtensionTargetA (MeteorScope-Tests) only has extension methods from MeteorScope-Tests-PackageFixture."
 

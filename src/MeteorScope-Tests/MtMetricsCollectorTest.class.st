@@ -132,7 +132,13 @@ MtMetricsCollectorTest >> testDefinedClassResults [
 					 (#depthInProject -> 0).
 					 (#numberOfClassMethods -> 1).
 					 (#numberOfClassVariables -> 0).
-					 (#numberOfClassInstanceVariables -> 0) }).
+					 (#numberOfClassInstanceVariables -> 0).
+					 (#numberOfTraitMethods -> 0).
+					 (#numberOfTraitClassMethods -> 0).
+					 (#numberOfForeignExtensionMethods -> 0).
+					 (#numberOfForeignExtensionClassMethods -> 0).
+					 (#numberOfTraitVariables -> 0).
+					 (#numberOfTraitClassInstanceVariables -> 0) }).
 	self assertSubjectsOf: fixtureA children areIdenticalTo: {
 			(MtPackageMetricsFixtureA >> #fourLineMethod:).
 			(MtPackageMetricsFixtureA >> #twoLineMethod).
@@ -140,14 +146,16 @@ MtMetricsCollectorTest >> testDefinedClassResults [
 ]
 
 { #category : 'tests' }
-MtMetricsCollectorTest >> testExtendedClassDescribesWholeClass [
+MtMetricsCollectorTest >> testExtendedClassSeparatesForeignExtensions [
 	| inTests inFixture |
 	self collector: (MtMetricsCollector packageNameMatches: 'MeteorScope-Tests*').
 	inTests := self
 		           classResultsNamed: #MtPackageMetricsFixtureExtensionTargetA
 		           inPackageNamed: #'MeteorScope-Tests'.
-	self assert: (inTests at: #numberOfMethods) equals: 1.
-	self assert: (inTests at: #numberOfClassMethods) equals: 1.
+	self assert: (inTests at: #numberOfMethods) equals: 0.
+	self assert: (inTests at: #numberOfClassMethods) equals: 0.
+	self assert: (inTests at: #numberOfForeignExtensionMethods) equals: 1.
+	self assert: (inTests at: #numberOfForeignExtensionClassMethods) equals: 1.
 	self assert: inTests children isEmpty.
 	inFixture := self
 		             classResultsNamed: #MtPackageMetricsFixtureExtensionTargetA
