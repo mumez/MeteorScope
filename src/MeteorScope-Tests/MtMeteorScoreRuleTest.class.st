@@ -130,7 +130,7 @@ MtMeteorScoreRuleTest >> testValueInSumsSelectors [
 		        valueSelectors: #( #numberOfClassVariables #numberOfClassInstanceVariables )
 		        thresholds: #( 3 6 10 ).
 	self
-		assert: (rule valueIn: (MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables))
+		assert: (rule valueIn: (MtClassMetrics on: MtClassMetricsFixtureWithClassSideVariables) collectAll)
 		equals: 5
 ]
 
@@ -144,8 +144,21 @@ MtMeteorScoreRuleTest >> testValueInCountsCollectionBySize [
 		        thresholds: #( 3 5 8 ).
 	self
 		assert: (rule valueIn: (MtMethodMetrics on:
-					  MtInheritedVariableAnalyzerFixtureLeaf >> #accessBothInheritedVars))
+					  MtInheritedVariableAnalyzerFixtureLeaf >> #accessBothInheritedVars) collectAll)
 		equals: 2
+]
+
+{ #category : 'tests' }
+MtMeteorScoreRuleTest >> testValueInRequiresAMetric [
+	| rule |
+	rule := MtMeteorScoreRule
+		        name: #notAMetric
+		        unit: #class
+		        valueSelectors: #( #subject )
+		        thresholds: #( 1 2 3 ).
+	self
+		should: [ rule valueIn: (MtClassMetrics on: MtClassMetricsFixtureEmpty) collectAll ]
+		raise: KeyNotFound
 ]
 
 { #category : 'tests' }
