@@ -1,5 +1,5 @@
 "
-I am a fixture class with 30 instance methods of 5 arguments each, used to verify the cap on the method-item spread and the totalMethods class item in MtMeteorScorer.
+I am a fixture class with 30 instance methods of 5 arguments each, used to verify the cap on the method-item spread and the totalMethods class item in MtMeteorClassScorer.
 
 Expected breakdown (score 13):
 - totalMethods: 30 methods -> low risk, 1 point

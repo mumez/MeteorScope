@@ -1,5 +1,5 @@
 "
-I am a fixture class with known meteor score items, used to verify MtMeteorScorer on both the instance side and the class side.
+I am a fixture class with known meteor score items, used to verify MtMeteorClassScorer on both the instance side and the class side.
 
 Expected breakdown (score 16):
 - numberOfVariables: 5 instance variables -> low risk, 1 point

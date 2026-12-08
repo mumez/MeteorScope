@@ -1,5 +1,5 @@
 "
-I am a fixture trait used by MtMeteorScoreFixtureTraitUser. My only method is nested six blocks deep, so it would make the class's nestingDepth item high risk if MtMeteorScorer wrongly scored trait-provided methods. MtMeteorScorer must also refuse to score me, since traits are excluded from the meteor score.
+I am a fixture trait used by MtMeteorScoreFixtureTraitUser. My only method is nested six blocks deep, so it would make the class's nestingDepth item high risk if MtMeteorClassScorer wrongly scored trait-provided methods. MtMeteorClassScorer must also refuse to score me, since traits are excluded from the meteor score.
 "
 Trait {
 	#name : 'MtMeteorScoreFixtureTrait',

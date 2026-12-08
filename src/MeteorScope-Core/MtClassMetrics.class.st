@@ -13,23 +13,18 @@ Responsibility:
 - Report the number of class instance variables declared directly on a class, not counting trait-provided slots (#numberOfClassInstanceVariables)
 - Report, per side, the methods a trait provides (#numberOfTraitMethods, #numberOfTraitClassMethods), the extension methods other packages add (#numberOfForeignExtensionMethods, #numberOfForeignExtensionClassMethods), and the slots a trait provides (#numberOfTraitVariables, #numberOfTraitClassInstanceVariables)
 - Collect all of the above into an MtMetricsResults of type #class (#collectAll, inherited from MtMetrics)
-- Tell whether a class is excluded from scoring as a whole (#isExcludedFromScore, #exclusionReasons): FFI type classes, i.e. subclasses of ExternalStructure or FFIEnumeration
-- Tell whether a class is a SharedPool subclass (#isSharedPool), whose class-side state is exempt from scoring while the class itself is still scored
-- Tell whether a method is one of the class's own methods (#isOwnMethod:), the criterion behind #numberOfMethods / #numberOfClassMethods
-- These are 'testing' messages, not metrics, so #collectAll leaves them out
+- Leave meteor score exclusions (traits, FFI type classes, shared pools) to MtMeteorScoreExclusion: I only measure
 
 Collaborators:
 - Class: the subject being measured; its metaclass (#classSide) supplies the class-side methods and class instance variables
 - CompiledMethod: #isFromTrait and #package classify each method as own, trait or foreign extension
 - TraitComposition: #slots names the slots each side gets from its traits (on the class side it also lists the slots of Class itself, so they are matched by name)
-- ExternalStructure, FFIEnumeration: the default FFI type roots, looked up by name so that I also work in images without FFI
-- SharedPool: the superclass of shared pools
 - Package: the class's package decides which methods are its own; the packages of the class and its superclasses decide which project each belongs to (#depthInProject)
 - MtMetricsResults: created with our #resultsType (#class) and #subject
 
 Public API and Key Messages:
 - MtClassMetrics class >> on: aClass - creates a metrics instance for aClass (a metaclass is replaced by its instance side)
-- #numberOfMethods - number of instance-side methods whose package is the class's package and that do not come from a trait (inherited methods are not counted); a class without a package is compared as is (see #isOwnMethod:)
+- #numberOfMethods - number of instance-side methods whose package is the class's package and that do not come from a trait (inherited methods are not counted); a class without a package is compared as is
 - #numberOfVariables - number of locally declared instance variables, trait slots excluded (inherited instance variables are not counted)
 - #inheritanceDepth - number of superclasses above the class, i.e. aClass allSuperclasses size
 - #depthInProject - number of superclasses counted upward while each one's package is in the same project as the class's package; counting stops at the first superclass from another project or without a package, and a class without a package answers 0 (e.g. WAComponent -> WAPresenter, WAPainter, WAObject are Seaside, GRObject is Grease, so 3)
@@ -42,12 +37,6 @@ Public API and Key Messages:
 - #numberOfTraitVariables / #numberOfTraitClassInstanceVariables - number of instance-side / class-side slots that come from the trait composition
 - #subject - the measured Class (always the instance side)
 - #collectAll - an MtMetricsResults (type #class) holding {metric selector -> value} for every metric above
-- #isOwnMethod: aCompiledMethod - true if aCompiledMethod belongs to the class's own package and does not come from a trait; the criterion behind #numberOfMethods / #numberOfClassMethods, also used by MtMeteorScorer to pick its target methods
-- #isFFIType - true if the class inherits from any of #ffiTypeRoots (the roots themselves are not FFI types)
-- #isSharedPool - true if the class inherits from SharedPool
-- #exclusionReasons - #(#ffiType) for an FFI type class, otherwise empty (a shared pool is only partially exempt, so it is not listed)
-- #isExcludedFromScore - true if any class-level exclusion rule applies
-- #ffiTypeRoots / #ffiTypeRoots: - the classes whose subclasses count as FFI types; defaults to ExternalStructure and FFIEnumeration when they exist
 
 Example:
   metrics := MtClassMetrics on: OrderedCollection.
@@ -65,21 +54,17 @@ Example:
   metrics numberOfTraitVariables.
   metrics numberOfTraitClassInstanceVariables.
   metrics collectAll.
-  metrics isExcludedFromScore.
-  metrics isSharedPool.
 
 Passing a metaclass measures its instance side, so (MtClassMetrics on: Point class) is the same as (MtClassMetrics on: Point).
 
 Internal Representation:
 - targetClass - the Class being measured (always the instance side)
-- ffiTypeRoots - the FFI type root classes; nil until first used, then the defaults unless set with #ffiTypeRoots:
 "
 Class {
 	#name : 'MtClassMetrics',
 	#superclass : 'MtMetrics',
 	#instVars : [
-		'targetClass',
-		'ffiTypeRoots'
+		'targetClass'
 	],
 	#category : 'MeteorScope-Core',
 	#package : 'MeteorScope-Core'
@@ -180,7 +165,7 @@ MtClassMetrics >> numberOfTraitClassInstanceVariables [
 	^ self traitVariablesCountOf: self targetClass class
 ]
 
-{ #category : 'testing' }
+{ #category : 'private' }
 MtClassMetrics >> isOwnMethod: aCompiledMethod [
 	"A method of the class's own package that does not come from a trait; a method overriding a trait method counts. A class without a package is compared as is."
 
@@ -228,51 +213,6 @@ MtClassMetrics >> traitVariablesCountOf: aBehavior [
 	traitSlotNames := self traitSlotNamesOf: aBehavior.
 	^ aBehavior instVarNames count: [ :each |
 		  traitSlotNames includes: each ]
-]
-
-{ #category : 'testing' }
-MtClassMetrics >> isFFIType [
-	^ self ffiTypeRoots anySatisfy: [ :each |
-		  self targetClass inheritsFrom: each ]
-]
-
-{ #category : 'testing' }
-MtClassMetrics >> isSharedPool [
-	^ self targetClass inheritsFrom: SharedPool
-]
-
-{ #category : 'testing' }
-MtClassMetrics >> exclusionReasons [
-	^ self isFFIType
-		  ifTrue: [ #( #ffiType ) ]
-		  ifFalse: [ #(  ) ]
-]
-
-{ #category : 'testing' }
-MtClassMetrics >> isExcludedFromScore [
-	^ self exclusionReasons notEmpty
-]
-
-{ #category : 'accessing' }
-MtClassMetrics >> ffiTypeRoots [
-	^ ffiTypeRoots ifNil: [ ffiTypeRoots := self defaultFFITypeRoots ]
-]
-
-{ #category : 'accessing' }
-MtClassMetrics >> ffiTypeRoots: aCollectionOfClasses [
-	ffiTypeRoots := aCollectionOfClasses
-]
-
-{ #category : 'constants' }
-MtClassMetrics >> ffiTypeRootNames [
-	^ #( #ExternalStructure #FFIEnumeration )
-]
-
-{ #category : 'private' }
-MtClassMetrics >> defaultFFITypeRoots [
-	^ self ffiTypeRootNames
-		  select: [ :each | Smalltalk globals includesKey: each ]
-		  thenCollect: [ :each | Smalltalk globals at: each ]
 ]
 
 { #category : 'accessing' }
