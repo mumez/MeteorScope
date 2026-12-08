@@ -7,7 +7,7 @@ Responsibility:
 
 Collaborators:
 - MtMeteorScoreRule: a method rule (#isMethodRule) that grades my value and computes my points with the spread
-- MtMeteorScorer: finds the worst method, counts the others and creates me in #breakdown
+- MtMeteorClassScorer: finds the worst method, counts the others and creates me in #breakdown
 
 Public API and Key Messages:
 - MtMeteorMethodScoreEntry class >> rule: aRule worstMethod: aCompiledMethod value: aNumber otherMiddleOrHighRiskMethodsCount: anInteger - my score; aRule must grade aNumber
@@ -18,7 +18,7 @@ Public API and Key Messages:
 - the readers and #asDictionary of MtMeteorScoreEntry; #asDictionary also holds the three keys above
 
 Example:
-  entry := (MtMeteorScorer on: PNGReadWriter) breakdown at: #linesOfCode.
+  entry := (MtMeteorScorer classScorerOf: PNGReadWriter) breakdown at: #linesOfCode.
   entry worstSelector.  ""#copyPixelsGray:""
   entry otherMiddleOrHighRiskMethodsCount.  ""20""
 

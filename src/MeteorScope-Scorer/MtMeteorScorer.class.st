@@ -1,52 +1,53 @@
 "
-I compute the meteor score of a single class, a penalty score that is 0 when nothing stands out and grows with the size and complexity that make the class a good place to start refactoring. I always score a class, never a metaclass: given a metaclass, I score its instance side.
+I compute the meteor score of every class of a group of packages. The meteor score of a class is a penalty score that is 0 when nothing stands out and grows with the size and complexity that make the class a good place to start refactoring. I collect the packages with MtMetricsCollector and score each class result it holds with an MtMeteorClassScorer, sharing my rules and my exclusion policy with all of them.
 
 Responsibility:
-- Apply each of my rules (MtMeteorScoreRule) to the class and answer the penalized items as score entries (#breakdown), and the total of their points (#score)
-- Grade class rules on the class's own values (via MtClassMetrics); shared pools are not graded on rules that exempt them (classSideState)
-- Grade method rules on the target methods (via MtMethodMetrics): the item earns the points of the worst method, overflow included, plus 0.5 for each other method graded middle or high risk, capped at 9. One method may be penalized by several items
-- Choose the target methods (#targetMethods): the methods of both the instance side and the class side that belong to the class's own package and do not come from a trait, minus those MtMethodMetrics >> #isExcludedFromScore rejects (literal-only, no statements, primitive, FFI call)
-- Leave out whole classes that are not scored (#isExcludedFromScore, #exclusionReasons): traits, and the FFI type classes MtClassMetrics >> #isExcludedFromScore reports
+- Collect the packages to score, given as a name pattern (#packageNameMatches:), a collection of packages (#packages:), or an MtMetricsCollector that has already collected them (#collector:)
+- Answer one MtMeteorClassScorer per class result of the collector (#classScorers), including the excluded ones (traits, FFI type classes, classes a package only extends), so that the reason for each exclusion stays visible
+- Score a single class within its own package (#classScorerOf:)
+- Hold the rules (the default rules unless set) and the exclusion policy (MtMeteorScoreExclusion) handed to every class scorer; changing either drops the class scorers built so far
+- Build the default rules and the rule factories
 
 Collaborators:
-- MtMeteorScoreRule: one item each, with its value selectors, unit, thresholds and weight; MtMeteorScorer class >> #defaultRules builds the default set
-- MtMeteorClassScoreEntry, MtMeteorMethodScoreEntry (subclasses of MtMeteorScoreEntry): the score of one class or method item, kept in #breakdown
-- MtClassMetrics: supplies the class values, the FFI type and SharedPool tests, the FFI type roots (#ffiTypeRoots:) and the own-method test (#isOwnMethod:) that picks the target methods
-- MtMethodMetrics: supplies the method values and the method exclusion rules
+- MtMetricsCollector: collects the package -> class -> method results; #resultsForClass:in: collects a single class
+- MtMeteorClassScorer: scores one class result
+- MtMeteorScoreRule: one item each, with its value selectors, unit, thresholds and weight
+- MtMeteorScoreExclusion: the exclusion policy shared by my class scorers
 
 Public API and Key Messages:
-- MtMeteorScorer class >> on: aClass - a score for aClass (a metaclass is replaced by its instance side)
+- MtMeteorScorer class >> packageNameMatches: aPattern - a scorer for the packages matching aPattern (see MtMetricsCollector)
+- MtMeteorScorer class >> packages: aCollectionOfPackages - a scorer for the given packages
+- MtMeteorScorer class >> collector: aCollector - a scorer reusing the results aCollector has collected
+- MtMeteorScorer class >> classScorerOf: aClass - an MtMeteorClassScorer for aClass within its own package (a metaclass is replaced by its instance side), with the default rules and exclusion policy
 - MtMeteorScorer class >> defaultRules - a fresh Array of the default rules (thresholds decided in the 2026-12 survey, every weight 1.0)
 - MtMeteorScorer class >> classRule:selectors:thresholds:, classRule:selectors:thresholds:exemptsSharedPools:, methodRule:selectors:thresholds: - rule factories
-- #score - the sum of the points of all entries in #breakdown; 0 for an excluded class
-- #breakdown - a Dictionary {item name -> entry} holding only the penalized items; empty for an excluded class. Each entry is an MtMeteorClassScoreEntry or an MtMeteorMethodScoreEntry with #unit, #value, #riskGrade (#low, #middle or #high), #points (weighted, overflow and spread included) and #weight; method entries also have #worstSelector, #worstSide (#instance or #class) and #otherMiddleOrHighRiskMethodsCount. Among equally bad methods the worst is the first in #targetMethods order
-- #targetMethods - the scored CompiledMethods, instance side first, each side sorted by selector; empty for an excluded class
-- #isExcludedFromScore, #exclusionReasons - #(#trait) for a trait, #(#ffiType) for an FFI type class, otherwise empty
+- #classScorers - an Array of MtMeteorClassScorer, one per class result, in the collector's order (packages sorted by name, then classes sorted by name); a class in several packages appears once per package. Built on first use and kept until #rules:, #exclusion: or #ffiTypeRoots: is sent
+- #collector - the MtMetricsCollector holding the results
 - #rules / #rules: - the rules applied (the default rules unless set); change a rule's #weight: to reweight an item
-- #ffiTypeRoots: aCollection - forwarded to MtClassMetrics, to choose which classes count as FFI type roots
-- #subject - the scored Class (always the instance side)
+- #exclusion / #exclusion: - the exclusion policy (a new MtMeteorScoreExclusion unless set)
+- #ffiTypeRoots: aCollection - forwarded to the exclusion policy, to choose which classes count as FFI type roots
 
 Example:
-  meteor := MtMeteorScorer on: PNGReadWriter.
-  meteor score.  ""e.g. 48""
-  (meteor breakdown at: #linesOfCode) asDictionary.
-  ""=> a Dictionary like {#unit -> #method. #value -> 66. #riskGrade -> #high. #points -> 18.0. #weight -> 1.0. #worstSelector -> #copyPixelsGray:. #worstSide -> #instance. #otherMiddleOrHighRiskMethodsCount -> 20}""
-  meteor isExcludedFromScore.
-
-An entry's #asDictionary holds only Symbols and Numbers, so it converts directly to STON or JSON.
+  scorer := MtMeteorScorer packageNameMatches: 'Soil*'.
+  scorer classScorers
+    reject: [ :each | each isExcludedFromScore ]
+    thenCollect: [ :each | each subject -> each score ].
+  (MtMeteorScorer classScorerOf: PNGReadWriter) score.  ""e.g. 48""
 
 Internal Representation:
-- targetClass - the Class being scored (always the instance side)
-- classMetrics - the MtClassMetrics of targetClass, created on first use
+- collector - the MtMetricsCollector whose class results are scored
 - rules - the MtMeteorScoreRules to apply; nil until first used, then the default rules unless set with #rules:
+- exclusion - the MtMeteorScoreExclusion; nil until first used, then a new one unless set with #exclusion:
+- classScorers - the cached Array of MtMeteorClassScorer, or nil until first used and after the rules or the exclusion policy change
 "
 Class {
 	#name : 'MtMeteorScorer',
 	#superclass : 'Object',
 	#instVars : [
-		'targetClass',
-		'classMetrics',
-		'rules'
+		'collector',
+		'rules',
+		'exclusion',
+		'classScorers'
 	],
 	#category : 'MeteorScope-Scorer',
 	#package : 'MeteorScope-Scorer'
@@ -95,86 +96,74 @@ MtMeteorScorer class >> methodRule: aSymbol selectors: anArray thresholds: aThre
 ]
 
 { #category : 'instance creation' }
-MtMeteorScorer class >> on: aClass [
+MtMeteorScorer class >> classScorerOf: aClass [
+	| class |
+	class := aClass instanceSide.
+	^ MtMeteorClassScorer
+		  on: (MtMetricsCollector new resultsForClass: class in: class package)
+		  in: class package
+]
+
+{ #category : 'instance creation' }
+MtMeteorScorer class >> collector: aCollector [
 	^ self new
-		  targetClass: aClass instanceSide;
+		  setCollector: aCollector;
+		  yourself
+]
+
+{ #category : 'instance creation' }
+MtMeteorScorer class >> packageNameMatches: aPattern [
+	^ self collector: (MtMetricsCollector packageNameMatches: aPattern)
+]
+
+{ #category : 'instance creation' }
+MtMeteorScorer class >> packages: aCollectionOfPackages [
+	^ self collector: (MtMetricsCollector new
+			   collectPackages: aCollectionOfPackages;
+			   yourself)
+]
+
+{ #category : 'private' }
+MtMeteorScorer >> classScorerFor: aClassResults in: aPackage [
+	^ (MtMeteorClassScorer on: aClassResults in: aPackage)
+		  rules: self rules;
+		  exclusion: self exclusion;
 		  yourself
 ]
 
 { #category : 'accessing' }
-MtMeteorScorer >> breakdown [
-	| breakdown methodMetrics |
-	breakdown := Dictionary new.
-	self isExcludedFromScore ifTrue: [ ^ breakdown ].
-	methodMetrics := self targetMethods collect: [ :each | MtMethodMetrics on: each ].
-	self rules do: [ :rule |
-		(rule isClassRule
-			 ifTrue: [ self classEntryFor: rule ]
-			 ifFalse: [ self methodEntryFor: rule in: methodMetrics ]) ifNotNil: [ :entry |
-			breakdown at: rule name put: entry ] ].
-	^ breakdown
-]
-
-{ #category : 'private' }
-MtMeteorScorer >> classEntryFor: aRule [
-	| value |
-	(aRule exemptsSharedPools and: [ self classMetrics isSharedPool ]) ifTrue: [ ^ nil ].
-	value := aRule valueIn: self classMetrics.
-	(aRule riskGradeOf: value) ifNil: [ ^ nil ].
-	^ MtMeteorClassScoreEntry rule: aRule value: value
-]
-
-{ #category : 'private' }
-MtMeteorScorer >> classMetrics [
-	^ classMetrics ifNil: [ classMetrics := MtClassMetrics on: self targetClass ]
+MtMeteorScorer >> classScorers [
+	^ classScorers ifNil: [
+		  classScorers := (self collector packageResults flatCollect: [ :packageResults |
+			                   packageResults children collect: [ :each |
+				                   self classScorerFor: each in: packageResults subject ] ]) asArray ]
 ]
 
 { #category : 'accessing' }
-MtMeteorScorer >> exclusionReasons [
-	self targetClass isTrait ifTrue: [ ^ #( #trait ) ].
-	^ self classMetrics exclusionReasons
+MtMeteorScorer >> collector [
+	^ collector
+]
+
+{ #category : 'accessing' }
+MtMeteorScorer >> exclusion [
+	^ exclusion ifNil: [ exclusion := MtMeteorScoreExclusion new ]
+]
+
+{ #category : 'accessing' }
+MtMeteorScorer >> exclusion: aScoreExclusion [
+	exclusion := aScoreExclusion.
+	self resetClassScorers
 ]
 
 { #category : 'accessing' }
 MtMeteorScorer >> ffiTypeRoots: aCollectionOfClasses [
-	self classMetrics ffiTypeRoots: aCollectionOfClasses
-]
-
-{ #category : 'testing' }
-MtMeteorScorer >> isExcludedFromScore [
-	^ self exclusionReasons notEmpty
+	self exclusion ffiTypeRoots: aCollectionOfClasses.
+	self resetClassScorers
 ]
 
 { #category : 'private' }
-MtMeteorScorer >> isTargetMethod: aCompiledMethod [
-	^ (self classMetrics isOwnMethod: aCompiledMethod) and: [
-		  (MtMethodMetrics on: aCompiledMethod) isExcludedFromScore not ]
-]
-
-{ #category : 'private' }
-MtMeteorScorer >> methodEntryFor: aRule in: aCollectionOfMethodMetrics [
-	"Find the worst graded method for aRule and count the other methods graded middle or high risk, then build the breakdown entry; answer nil if no method is graded."
-
-	| worstMetrics worstValue otherMiddleOrHighRiskMethodsCount |
-	worstValue := 0.
-	otherMiddleOrHighRiskMethodsCount := 0.
-	aCollectionOfMethodMetrics do: [ :each |
-		| value |
-		value := aRule valueIn: each.
-		(aRule isMiddleOrHighRisk: value) ifTrue: [
-			otherMiddleOrHighRiskMethodsCount := otherMiddleOrHighRiskMethodsCount + 1 ].
-		((aRule riskGradeOf: value) notNil and: [ worstMetrics isNil or: [ value > worstValue ] ])
-			ifTrue: [
-				worstMetrics := each.
-				worstValue := value ] ].
-	worstMetrics ifNil: [ ^ nil ].
-	(aRule isMiddleOrHighRisk: worstValue) ifTrue: [
-		otherMiddleOrHighRiskMethodsCount := otherMiddleOrHighRiskMethodsCount - 1 ].
-	^ MtMeteorMethodScoreEntry
-		  rule: aRule
-		  worstMethod: worstMetrics subject
-		  value: worstValue
-		  otherMiddleOrHighRiskMethodsCount: otherMiddleOrHighRiskMethodsCount
+MtMeteorScorer >> resetClassScorers [
+	classScorers := nil
 ]
 
 { #category : 'accessing' }
@@ -184,33 +173,11 @@ MtMeteorScorer >> rules [
 
 { #category : 'accessing' }
 MtMeteorScorer >> rules: aCollectionOfRules [
-	rules := aCollectionOfRules
+	rules := aCollectionOfRules.
+	self resetClassScorers
 ]
 
-{ #category : 'accessing' }
-MtMeteorScorer >> score [
-	^ self breakdown values inject: 0 into: [ :sum :each | sum + each points ]
-]
-
-{ #category : 'accessing' }
-MtMeteorScorer >> subject [
-	^ self targetClass
-]
-
-{ #category : 'accessing' }
-MtMeteorScorer >> targetClass [
-	^ targetClass
-]
-
-{ #category : 'private' }
-MtMeteorScorer >> targetClass: aClass [
-	targetClass := aClass
-]
-
-{ #category : 'accessing' }
-MtMeteorScorer >> targetMethods [
-	self isExcludedFromScore ifTrue: [ ^ #(  ) ].
-	^ { self targetClass. self targetClass classSide } flatCollect: [ :behavior |
-		  (behavior methods select: [ :each | self isTargetMethod: each ])
-			  asSortedCollection: [ :a :b | a selector < b selector ] ]
+{ #category : 'initialization' }
+MtMeteorScorer >> setCollector: aCollector [
+	collector := aCollector
 ]

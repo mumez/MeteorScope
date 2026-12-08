@@ -1,5 +1,5 @@
 "
-I am a fixture class whose methods each hit (or deliberately miss) one of the method-level score exclusion rules, used to verify MtMethodMetrics' exclusion testing messages (#isLiteralOnly, #hasNoStatements, #isPrimitive, #isFFICall, #exclusionReasons, #isExcludedFromScore) on both the instance side and the class side.
+I am a fixture class whose methods each hit (or deliberately miss) one of the method-level score exclusion rules, used to verify MtMeteorScoreExclusion's method rules (#isLiteralOnly:, #hasNoStatements:, #isPrimitive:, #isFFICall:, #exclusionReasonsOfMethod:) on both the instance side and the class side.
 
 The primitive and FFI methods are never executed: they name a nonexistent plugin and C function, and only their source shape matters.
 "

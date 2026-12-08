@@ -6,7 +6,7 @@ Responsibility:
 
 Collaborators:
 - MtMeteorScoreRule: a class rule (#isClassRule) that grades my value and computes my points
-- MtMeteorScorer: creates me in #breakdown for each penalized class item
+- MtMeteorClassScorer: creates me in #breakdown for each penalized class item
 
 Public API and Key Messages:
 - MtMeteorClassScoreEntry class >> rule: aRule value: aNumber - my score for aNumber; aRule must grade aNumber (not below its low threshold)

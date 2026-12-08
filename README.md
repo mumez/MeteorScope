@@ -27,7 +27,7 @@ Or import the packages directly into the image (e.g. via the `smalltalk-interop`
 |---|---|
 | `BaselineOfMeteorScope` | Metacello baseline; defines the `Core`, `Scorer`, `Tests`, `all`, and `default` (= `Core` + `Scorer`) groups |
 | `MeteorScope-Core` | The metrics implementation |
-| `MeteorScope-Scorer` | The meteor score (`MtMeteorScorer`, its rules and score entries), built on the metrics |
+| `MeteorScope-Scorer` | The meteor score (`MtMeteorScorer`, `MtMeteorClassScorer`, the exclusion policy, the rules and score entries), built on `MtMetricsCollector` |
 | `MeteorScope-Tests` | SUnit tests and fixtures |
 | `MeteorScope-Tests-PackageFixture` | Fixture package measured by `MtPackageMetricsTest` and `MtMetricsCollectorTest` |
 
@@ -55,7 +55,7 @@ metrics numberOfTraitClassInstanceVariables.   "class instance variables (slots)
 metrics collectAll.          "all of the above as an MtMetricsResults (type #class)"
 ```
 
-The method and variable counts cover only what the class's own package defines; what traits and other packages contribute is reported separately. A method that comes from a trait (`isFromTrait`) counts as a trait method whatever its package; any other method whose package is not the class's package is a foreign extension; a method that overrides a trait method is the class's own. A class without a package is compared as is, the same criterion `MtMeteorScorer` uses for its target methods. So on each side, `selectors size` = own + trait + foreign extension methods, and `instVarNames size` = own + trait variables. `numberOfClassVariables` is not affected by traits.
+The method and variable counts cover only what the class's own package defines; what traits and other packages contribute is reported separately. A method that comes from a trait (`isFromTrait`) counts as a trait method whatever its package; any other method whose package is not the class's package is a foreign extension; a method that overrides a trait method is the class's own. A class without a package is compared as is. So on each side, `selectors size` = own + trait + foreign extension methods, and `instVarNames size` = own + trait variables. `numberOfClassVariables` is not affected by traits.
 
 `on:` always measures a class, never a metaclass: passing `Point class` is the same as passing `Point`.
 
@@ -110,34 +110,18 @@ results children.             "nested results; empty for a standalone collectAll
 
 `children` is only filled by `MtMetricsCollector` (below), which links results into a tree.
 
-### Score exclusions
-
-`MtMethodMetrics` and `MtClassMetrics` also tell which subjects a score should not penalize, so that data or VM-specific code does not skew the size metrics. These are `testing` messages, not metrics: `collectAll` does not include them.
-
-```smalltalk
-metrics := MtMethodMetrics on: (ClassA >> #methodA).
-metrics isExcludedFromScore.   "true if any rule below applies"
-metrics exclusionReasons.      "the matching rules, e.g. #(#noStatements #primitive); empty if none"
-metrics isLiteralOnly.         "#literalOnly: every statement (ignoring ^) is a literal, literal array, or brace array of literals (nesting allowed)"
-metrics hasNoStatements.       "#noStatements: empty or comment-only method"
-metrics isPrimitive.           "#primitive: has a <primitive: ...> pragma, even with fallback code"
-metrics isFFICall.             "#ffiCall: sends a selector beginning with ffiCall"
-
-metrics := MtClassMetrics on: ClassA.
-metrics isExcludedFromScore.   "true for FFI type classes"
-metrics exclusionReasons.      "#(#ffiType) or #()"
-metrics isFFIType.             "#ffiType: subclass of ExternalStructure or FFIEnumeration (see ffiTypeRoots / ffiTypeRoots:)"
-metrics isSharedPool.          "subclass of SharedPool: only its class-side state is exempt, so it is not in exclusionReasons"
-```
-
-An excluded method is meant to be left out of method-level scoring only; it still counts toward its class's `numberOfMethods` / `numberOfClassMethods`. An excluded class is left out of scoring as a whole. Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
-
 ### MtMeteorScorer
 
-The meteor score of a single class: a penalty score that is 0 when nothing stands out and grows with the size and complexity that make the class a good place to start refactoring.
+The meteor score of a class: a penalty score that is 0 when nothing stands out and grows with the size and complexity that make the class a good place to start refactoring. `MtMeteorScorer` scores every class of a group of packages: it collects them with `MtMetricsCollector` (below) and scores each class result with an `MtMeteorClassScorer`.
 
 ```smalltalk
-meteor := MtMeteorScorer on: PNGReadWriter.
+scorer := MtMeteorScorer packageNameMatches: 'Soil*'.   "or packages: aCollectionOfPackages, or collector: aCollector"
+scorer classScorers.           "one MtMeteorClassScorer per class result, in the collector's order"
+scorer classScorers
+    reject: [ :each | each isExcludedFromScore ]
+    thenCollect: [ :each | each subject -> each score ].
+
+meteor := MtMeteorScorer classScorerOf: PNGReadWriter.   "one class, scored within its own package"
 meteor score.                  "sum of the item points, e.g. 48"
 meteor breakdown.              "{item name -> score entry} for the penalized items only"
 (meteor breakdown at: #linesOfCode) worstSelector.   "#copyPixelsGray:"
@@ -145,9 +129,14 @@ meteor breakdown.              "{item name -> score entry} for the penalized ite
 "=> a Dictionary like {#unit -> #method. #value -> 66. #riskGrade -> #high. #points -> 18.0. #weight -> 1.0.
     #worstSelector -> #copyPixelsGray:. #worstSide -> #instance. #otherMiddleOrHighRiskMethodsCount -> 20}"
 meteor targetMethods.          "the methods the method items look at"
-meteor isExcludedFromScore.    "true for traits and FFI type classes (score 0, empty breakdown)"
-meteor exclusionReasons.       "#(#trait), #(#ffiType) or #()"
+meteor isExcludedFromScore.    "true for traits, FFI type classes and extended classes (score 0, empty breakdown)"
+meteor exclusionReasons.       "e.g. #(#trait), #(#ffiType), #(#extension) or #()"
+meteor subject.                "the scored class"
+meteor package.                "the package the class result was collected in"
+meteor results.                "the class's MtMetricsResults; its children are the method results"
 ```
+
+`classScorers` holds every class result of the collector, the excluded ones included, so the reason for each exclusion stays visible; a class in several packages appears once per package. The class scorers share the scorer's rules and exclusion policy. They are built on first use and rebuilt after `rules:`, `exclusion:` or `ffiTypeRoots:`. Passing a metaclass to `classScorerOf:` scores its instance side.
 
 Items and thresholds (a value at or above a threshold earns that risk grade):
 
@@ -170,12 +159,32 @@ Points:
 - A class item earns the points of the class's value.
 - A method item earns the points of the worst target method (overflow included) plus 0.5 for each other target method graded middle or high risk, capped at 9. One method may be penalized by several items. Among equally bad methods, the worst is the first in `targetMethods` order (instance side first, then by selector).
 - Each item's points are multiplied by its rule's weight (1.0 by default); `score` is the sum of the items.
-- Target methods are the instance-side and class-side methods that belong to the class's own package and do not come from a trait, minus those `MtMethodMetrics>>#isExcludedFromScore` rejects (see Score exclusions).
-- Passing a metaclass scores its instance side.
+- Target methods are the children of the class result (the methods the package owns on the class, trait-provided methods excluded), minus those the exclusion policy rejects (see Score exclusions).
 
-Each item is an `MtMeteorScoreRule` (item name, unit, value selectors sent to `MtClassMetrics` / `MtMethodMetrics`, thresholds, weight). `MtMeteorScorer defaultRules` answers a fresh set; reweight or replace them with `rules` / `rules:`, e.g. `(meteor rules detect: [ :r | r name = #linesOfCode ]) weight: 2.0`. Each breakdown entry is an immutable `MtMeteorClassScoreEntry` or `MtMeteorMethodScoreEntry` (both subclasses of `MtMeteorScoreEntry`) with readers `ruleName`, `unit`, `value`, `riskGrade`, `points` and `weight`; method entries add `worstSelector`, `worstSide` and `otherMiddleOrHighRiskMethodsCount`. An entry's `asDictionary` holds only Symbols and Numbers, so it converts directly to STON or JSON.
+Each item is an `MtMeteorScoreRule` (item name, unit, value selectors, thresholds, weight). Its value selectors name metrics (the `metrics` category of `MtClassMetrics` / `MtMethodMetrics`) and are read from the class or method results; any other selector signals `KeyNotFound`. `MtMeteorScorer defaultRules` answers a fresh set; reweight or replace them with `rules` / `rules:`, e.g. `(scorer rules detect: [ :r | r name = #linesOfCode ]) weight: 2.0`. Each breakdown entry is an immutable `MtMeteorClassScoreEntry` or `MtMeteorMethodScoreEntry` (both subclasses of `MtMeteorScoreEntry`) with readers `ruleName`, `unit`, `value`, `riskGrade`, `points` and `weight`; method entries add `worstSelector`, `worstSide` and `otherMiddleOrHighRiskMethodsCount`. An entry's `asDictionary` holds only Symbols and Numbers, so it converts directly to STON or JSON.
 
 To build rules of your own, use the factories `MtMeteorScorer classRule:selectors:thresholds:`, `classRule:selectors:thresholds:exemptsSharedPools:` and `methodRule:selectors:thresholds:`. `exemptsSharedPools` is false unless given; the default rules set it only for `classSideState`.
+
+### Score exclusions
+
+`MtMeteorScoreExclusion` is the exclusion policy of the meteor score: it tells which subjects the score should not penalize, so that data or VM-specific code does not skew the size metrics. Exclusion is a scoring policy, not a metric, so the metrics facades know nothing about it.
+
+```smalltalk
+exclusion := MtMeteorScoreExclusion new.
+exclusion exclusionReasonsOfMethod: ClassA >> #methodA.   "the matching rules, e.g. #(#noStatements #primitive); empty if none"
+exclusion isLiteralOnly: aMethod.      "#literalOnly: every statement (ignoring ^) is a literal, literal array, or brace array of literals (nesting allowed)"
+exclusion hasNoStatements: aMethod.    "#noStatements: empty or comment-only method"
+exclusion isPrimitive: aMethod.        "#primitive: has a <primitive: ...> pragma, even with fallback code"
+exclusion isFFICall: aMethod.          "#ffiCall: sends a selector beginning with ffiCall"
+
+exclusion exclusionReasonsOfClass: ClassA.   "#(#trait), #(#ffiType) or #()"
+exclusion isFFIType: ClassA.           "#ffiType: subclass of ExternalStructure or FFIEnumeration (see ffiTypeRoots / ffiTypeRoots:)"
+exclusion isSharedPool: ClassA.        "subclass of SharedPool: only its class-side state is exempt, so it is not an exclusion reason"
+
+scorer exclusion: exclusion.           "use it for every class scorer; scorer ffiTypeRoots: { ... } changes the roots"
+```
+
+An excluded method is left out of method-level scoring only; it still counts toward its class's `numberOfMethods` / `numberOfClassMethods`. An excluded class is left out of scoring as a whole. `MtMeteorClassScorer` adds a third class-level reason, `#extension`, for a class its package only extends (the class belongs to another package); extension methods are not scored yet. Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
 
 ### MtMetricsCollector
 
@@ -189,7 +198,7 @@ collector allMethodResults.  "method results of all classes (children of the cla
 (collector allMethodResults detectMax: [ :each | each at: #linesOfCode ]) subject.
 ```
 
-`collectPackages:` collects a collection of `Package`s you already hold (each package once, even if given twice); both it and `collectPackagesMatching:` replace earlier results.
+`collectPackages:` collects a collection of `Package`s you already hold (each package once, even if given twice); both it and `collectPackagesMatching:` replace earlier results. `resultsForClass: aClass in: aPackage` answers a single class result, with the methods `aPackage` owns on the class as children, without touching `packageResults` (a metaclass is replaced by its instance side).
 
 ```
 package results   (subject: a Package)                   sorted by package name

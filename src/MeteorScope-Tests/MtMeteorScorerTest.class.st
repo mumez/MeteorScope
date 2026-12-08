@@ -1,5 +1,7 @@
 "
-I verify MtMeteorScorer against dedicated fixtures with known breakdowns (the entry classes and their readers): class items (numberOfVariables, classSideState, depthInProject, totalMethods), method items aggregated over the instance and class sides (worst method plus capped spread), exclusion of primitive and trait-provided methods, the SharedPool exemption from classSideState, exclusion of traits and FFI type classes, metaclass normalization, the default rules and rule factories, and rule weights.
+I verify MtMeteorScorer, which scores every class of a group of packages through MtMetricsCollector: the instance creation messages (#packageNameMatches:, #packages:, #collector:, #classScorerOf:), the order and contents of #classScorers (one MtMeteorClassScorer per class result, including excluded and extended classes), the rules and exclusion policy it hands to its class scorers, the cache reset by #rules:, #exclusion: and #ffiTypeRoots:, the default rules and the rule factories.
+
+The package-level tests score MeteorScope-Tests-PackageFixture, which defines MtPackageMetricsFixtureA and MtPackageMetricsFixtureB and only extends MtPackageMetricsFixtureExtensionTargetA and MtPackageMetricsFixtureExtensionTargetB.
 "
 Class {
 	#name : 'MtMeteorScorerTest',
@@ -8,172 +10,153 @@ Class {
 	#package : 'MeteorScope-Tests'
 }
 
-{ #category : 'tests' }
-MtMeteorScorerTest >> testCleanClassScoresZero [
-	| meteor |
-	meteor := MtMeteorScorer on: MtClassMetricsFixtureEmpty.
-	self assert: meteor score equals: 0.
-	self assert: meteor breakdown isEmpty.
-	self deny: meteor isExcludedFromScore
+{ #category : 'private' }
+MtMeteorScorerTest >> fixturePackage [
+	^ MtPackageMetricsFixtureA package
+]
+
+{ #category : 'private' }
+MtMeteorScorerTest >> fixtureScorer [
+	^ MtMeteorScorer packageNameMatches: 'MeteorScope-Tests-PackageFixture'
+]
+
+{ #category : 'private' }
+MtMeteorScorerTest >> subjectNamesOf: aScorer [
+	^ (aScorer classScorers collect: [ :each | each subject name ]) asArray
 ]
 
 { #category : 'tests' }
-MtMeteorScorerTest >> testScore [
-	self assert: (MtMeteorScorer on: MtMeteorScoreFixture) score equals: 16
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testBreakdownItems [
+MtMeteorScorerTest >> testClassScorersFollowCollectorOrder [
+	| scorer |
+	scorer := self fixtureScorer.
 	self
-		assert: (MtMeteorScorer on: MtMeteorScoreFixture) breakdown keys asSet
-		equals: #( #numberOfVariables #classSideState #numberOfArguments #nestingDepth ) asSet
+		assert: (self subjectNamesOf: scorer)
+		equals: #( #MtPackageMetricsFixtureA #MtPackageMetricsFixtureB
+			   #MtPackageMetricsFixtureExtensionTargetA #MtPackageMetricsFixtureExtensionTargetB ).
+	self assert: (scorer classScorers allSatisfy: [ :each | each class = MtMeteorClassScorer ]).
+	self assert: (scorer classScorers allSatisfy: [ :each | each package == self fixturePackage ])
 ]
 
 { #category : 'tests' }
-MtMeteorScorerTest >> testBreakdownClassItem [
-	| entry |
-	entry := (MtMeteorScorer on: MtMeteorScoreFixture) breakdown at: #numberOfVariables.
-	self assert: entry unit equals: #class.
-	self assert: entry value equals: 5.
-	self assert: entry riskGrade equals: #low.
-	self assert: entry points equals: 1.
-	self assert: entry weight equals: 1.0
+MtMeteorScorerTest >> testClassScorersOverSeveralPackagesAreSortedByPackage [
+	| scorer packageNames |
+	scorer := MtMeteorScorer packages: { self fixturePackage. MtMeteorScoreFixture package }.
+	packageNames := (scorer classScorers collect: [ :each | each package name ]) asArray.
+	self assert: packageNames first equals: 'MeteorScope-Tests'.
+	self assert: packageNames last equals: 'MeteorScope-Tests-PackageFixture'.
+	self assert: (scorer classScorers anySatisfy: [ :each | each subject == MtMeteorScoreFixture ])
 ]
 
 { #category : 'tests' }
-MtMeteorScorerTest >> testBreakdownMethodItemWithOverflowAndSpread [
-	"The 14-argument method is the worst (high risk plus one doubling = 12); the instance-side 5-argument and the class-side 7-argument methods add 0.5 each; the 4-argument method is only low risk and adds nothing."
-
-	| entry |
-	entry := (MtMeteorScorer on: MtMeteorScoreFixture) breakdown at: #numberOfArguments.
-	self assert: entry unit equals: #method.
-	self assert: entry value equals: 14.
-	self assert: entry riskGrade equals: #high.
-	self assert: entry points equals: 13.
-	self assert: entry worstSelector equals: #args14:b:c:d:e:f:g:h:i:j:k:l:m:n:.
-	self assert: entry worstSide equals: #instance.
-	self assert: entry otherMiddleOrHighRiskMethodsCount equals: 2
+MtMeteorScorerTest >> testExtendedClassesAreExcluded [
+	| scorers |
+	scorers := self fixtureScorer classScorers.
+	(scorers first: 2) do: [ :each |
+		self deny: each isExcludedFromScore description: each subject name ].
+	(scorers last: 2) do: [ :each |
+		self assert: each exclusionReasons equals: #( #extension ).
+		self assert: each score equals: 0.
+		self assert: each targetMethods isEmpty ]
 ]
 
 { #category : 'tests' }
-MtMeteorScorerTest >> testBreakdownWorstMethodOnClassSide [
-	"The class-side method is the only scored nesting; the primitive method, six levels deep, is ignored."
-
-	| entry |
-	entry := (MtMeteorScorer on: MtMeteorScoreFixture) breakdown at: #nestingDepth.
-	self assert: entry value equals: 3.
-	self assert: entry riskGrade equals: #low.
-	self assert: entry points equals: 1.
-	self assert: entry worstSelector equals: #classNestedThreeLevels:.
-	self assert: entry worstSide equals: #class.
-	self assert: entry otherMiddleOrHighRiskMethodsCount equals: 0
+MtMeteorScorerTest >> testScoresInPackageMatchClassScorerOf [
+	| inPackage alone |
+	inPackage := (MtMeteorScorer packages: { MtMeteorScoreFixture package }) classScorers detect: [ :each |
+		             each subject == MtMeteorScoreFixture ].
+	alone := MtMeteorScorer classScorerOf: MtMeteorScoreFixture.
+	self assert: inPackage score equals: alone score.
+	self assert: inPackage targetMethods asArray equals: alone targetMethods asArray
 ]
 
 { #category : 'tests' }
-MtMeteorScorerTest >> testTargetMethods [
-	"Both sides, instance side first, each sorted by selector; the primitive method is left out."
-
+MtMeteorScorerTest >> testPackages [
 	self
-		assert: ((MtMeteorScorer on: MtMeteorScoreFixture) targetMethods collect: [ :each | each selector ]) asArray
-		equals: #( #args14:b:c:d:e:f:g:h:i:j:k:l:m:n: #args4:b:c:d: #args5:b:c:d:e: #classArgs7:b:c:d:e:f:g: #classNestedThreeLevels: )
+		assert: (self subjectNamesOf: (MtMeteorScorer packages: { self fixturePackage }))
+		equals: (self subjectNamesOf: self fixtureScorer)
 ]
 
 { #category : 'tests' }
-MtMeteorScorerTest >> testTraitMethodsAreNotScored [
+MtMeteorScorerTest >> testCollectorIsReused [
+	| collector scorer |
+	collector := MtMetricsCollector packageNameMatches: 'MeteorScope-Tests-PackageFixture'.
+	scorer := MtMeteorScorer collector: collector.
+	self assert: scorer collector identicalTo: collector.
+	scorer classScorers with: collector allClassResults do: [ :classScorer :results |
+		self assert: classScorer results identicalTo: results ]
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testPackageNameMatchesNothing [
+	self assert: (MtMeteorScorer packageNameMatches: 'MtNoSuchPackageZZZ*') classScorers isEmpty
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testClassScorersAreCached [
+	| scorer |
+	scorer := self fixtureScorer.
+	self assert: scorer classScorers identicalTo: scorer classScorers
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testClassScorersShareRulesAndExclusion [
+	| scorer |
+	scorer := self fixtureScorer.
+	self assert: (scorer classScorers allSatisfy: [ :each |
+			 each rules == scorer rules and: [ each exclusion == scorer exclusion ] ])
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testRulesResetClassScorers [
+	| scorer before rules |
+	scorer := self fixtureScorer.
+	before := scorer classScorers.
+	rules := { MtMeteorScorer classRule: #numberOfVariables selectors: #( #numberOfVariables ) thresholds: #( 5 8 12 ) }.
+	scorer rules: rules.
+	self deny: scorer classScorers identicalTo: before.
+	self assert: (scorer classScorers allSatisfy: [ :each | each rules == rules ])
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testExclusionResetsClassScorers [
+	| scorer before exclusion |
+	scorer := self fixtureScorer.
+	before := scorer classScorers.
+	exclusion := MtMeteorScoreExclusion new.
+	scorer exclusion: exclusion.
+	self assert: scorer exclusion identicalTo: exclusion.
+	self deny: scorer classScorers identicalTo: before.
+	self assert: (scorer classScorers allSatisfy: [ :each | each exclusion == exclusion ])
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testFFITypeRoots [
+	| scorer before ffiType |
+	scorer := MtMeteorScorer packages: { MtScoreExclusionFixtureFFIType package }.
+	before := scorer classScorers.
+	scorer ffiTypeRoots: { MtScoreExclusionFixtureFFIRoot }.
+	self assert: scorer exclusion ffiTypeRoots asArray equals: { MtScoreExclusionFixtureFFIRoot }.
+	self deny: scorer classScorers identicalTo: before.
+	ffiType := scorer classScorers detect: [ :each | each subject == MtScoreExclusionFixtureFFIType ].
+	self assert: ffiType exclusionReasons equals: #( #ffiType )
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testClassScorerOf [
 	| meteor |
-	meteor := MtMeteorScorer on: MtMeteorScoreFixtureTraitUser.
-	self assert: (meteor targetMethods collect: [ :each | each selector ]) asArray equals: #( #ownMethod ).
-	self deny: (meteor breakdown includesKey: #nestingDepth)
+	meteor := MtMeteorScorer classScorerOf: MtPackageMetricsFixtureA.
+	self assert: meteor class equals: MtMeteorClassScorer.
+	self assert: meteor subject identicalTo: MtPackageMetricsFixtureA.
+	self assert: meteor package identicalTo: self fixturePackage.
+	self assert: meteor results children size equals: 3
 ]
 
 { #category : 'tests' }
-MtMeteorScorerTest >> testTotalMethodsLeavesOutTraitMethods [
-	"The TraitedClass methods installed on the class side come from a trait, so only #ownMethod and nothing on the class side count."
-
-	| meteor rule |
-	meteor := MtMeteorScorer on: MtMeteorScoreFixtureTraitUser.
-	rule := meteor rules detect: [ :each | each name = #totalMethods ].
-	self assert: (rule valueIn: meteor classMetrics) equals: 1
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testMethodsOfOtherPackagesAreNotScored [
-	"MtPackageMetricsFixtureExtensionTargetA (MeteorScope-Tests) only has extension methods from MeteorScope-Tests-PackageFixture."
-
-	self assert: (MtMeteorScorer on: MtPackageMetricsFixtureExtensionTargetA) targetMethods isEmpty
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testSpreadIsCappedAndTotalMethodsGraded [
-	| meteor arguments |
-	meteor := MtMeteorScorer on: MtMeteorScoreFixtureSpread.
-	arguments := meteor breakdown at: #numberOfArguments.
-	self assert: arguments points equals: 12.
-	self assert: arguments otherMiddleOrHighRiskMethodsCount equals: 29.
-	self assert: arguments worstSelector equals: #spread01:b:c:d:e:.
-	self assert: (meteor breakdown at: #totalMethods) value equals: 30.
-	self assert: (meteor breakdown at: #totalMethods) points equals: 1.
-	self assert: meteor score equals: 13
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testDepthInProject [
-	| meteor entry |
-	meteor := MtMeteorScorer on: MtMeteorScoreFixtureDepth4.
-	entry := meteor breakdown at: #depthInProject.
-	self assert: entry value equals: 4.
-	self assert: entry riskGrade equals: #low.
-	self assert: meteor score equals: 1.
-	self assert: (MtMeteorScorer on: MtMeteorScoreFixtureDepth3) score equals: 0
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testSharedPoolIsExemptFromClassSideState [
+MtMeteorScorerTest >> testClassScorerOfMetaclass [
 	| meteor |
-	meteor := MtMeteorScorer on: MtMeteorScoreFixtureSharedPool.
-	self deny: meteor isExcludedFromScore.
-	self deny: (meteor breakdown includesKey: #classSideState).
-	self assert: meteor score equals: 0.
-	self assert: ((MtMeteorScorer on: MtMeteorScoreFixture) breakdown at: #classSideState) value equals: 3
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testTraitIsExcluded [
-	| meteor |
-	meteor := MtMeteorScorer on: MtMeteorScoreFixtureTrait.
-	self assert: meteor isExcludedFromScore.
-	self assert: meteor exclusionReasons equals: #( #trait ).
-	self assert: meteor score equals: 0.
-	self assert: meteor breakdown isEmpty.
-	self assert: meteor targetMethods isEmpty
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testFFITypeIsExcluded [
-	| meteor |
-	meteor := (MtMeteorScorer on: MtScoreExclusionFixtureFFIType)
-		          ffiTypeRoots: { MtScoreExclusionFixtureFFIRoot };
-		          yourself.
-	self assert: meteor isExcludedFromScore.
-	self assert: meteor exclusionReasons equals: #( #ffiType ).
-	self assert: meteor score equals: 0.
-	self assert: meteor breakdown isEmpty
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testNotExcluded [
-	| meteor |
-	meteor := MtMeteorScorer on: MtMeteorScoreFixture.
-	self deny: meteor isExcludedFromScore.
-	self assert: meteor exclusionReasons isEmpty
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testMetaclassIsNormalizedToInstanceSide [
-	| meteor |
-	meteor := MtMeteorScorer on: MtMeteorScoreFixture class.
-	self assert: meteor subject equals: MtMeteorScoreFixture.
-	self assert: meteor score equals: 16
+	meteor := MtMeteorScorer classScorerOf: MtPackageMetricsFixtureA class.
+	self assert: meteor subject identicalTo: MtPackageMetricsFixtureA.
+	self assert: meteor results children size equals: 3
 ]
 
 { #category : 'tests' }
@@ -189,25 +172,6 @@ MtMeteorScorerTest >> testDefaultRules [
 	self assert: (rules allSatisfy: [ :each | each weight = 1.0 ]).
 	self assert: ((rules select: [ :each | each isClassRule ]) collect: [ :each | each name ]) asArray equals: #( #totalMethods #numberOfVariables #classSideState #depthInProject ).
 	self assert: ((rules select: [ :each | each exemptsSharedPools ]) collect: [ :each | each name ]) asArray equals: #( #classSideState )
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testRuleWeight [
-	| meteor |
-	meteor := MtMeteorScorer on: MtMeteorScoreFixture.
-	(meteor rules detect: [ :each | each name = #numberOfArguments ]) weight: 2.0.
-	self assert: (meteor breakdown at: #numberOfArguments) points equals: 26.
-	self assert: meteor score equals: 29
-]
-
-{ #category : 'tests' }
-MtMeteorScorerTest >> testBreakdownEntryClasses [
-	| breakdown |
-	breakdown := (MtMeteorScorer on: MtMeteorScoreFixture) breakdown.
-	self assert: (breakdown at: #numberOfVariables) class equals: MtMeteorClassScoreEntry.
-	self assert: (breakdown at: #numberOfVariables) ruleName equals: #numberOfVariables.
-	self assert: (breakdown at: #numberOfArguments) class equals: MtMeteorMethodScoreEntry.
-	self assert: (breakdown at: #numberOfArguments) ruleName equals: #numberOfArguments
 ]
 
 { #category : 'tests' }

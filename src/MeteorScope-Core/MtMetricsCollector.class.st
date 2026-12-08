@@ -23,6 +23,7 @@ Public API and Key Messages:
 - MtMetricsCollector class >> packageNameMatches: aPattern - creates a collector that has collected every package matching aPattern
 - #collectPackagesMatching: aPattern - collects the packages matching aPattern, replacing earlier results
 - #collectPackages: aCollectionOfPackages - collects the given packages (duplicates ignored), replacing earlier results
+- #resultsForClass: aClass in: aPackage - one class result (a metaclass is replaced by its instance side) whose children are the methods aPackage owns on that class, in the same order as in a collected tree; it does not change #packageResults. MtMeteorScorer uses it to score a single class within its own package
 - #packageResults - one MtMetricsResults (type #package) per collected package, sorted by package name; empty before collecting
 - #allClassResults - the class results of all packages (the children of the package results)
 - #allMethodResults - the method results of all classes (the children of the class results)
@@ -106,11 +107,14 @@ MtMetricsCollector >> packagesMatching: aPattern [
 	^ self packageOrganizer packages select: [ :each | aPattern match: each name ]
 ]
 
-{ #category : 'private' }
+{ #category : 'accessing' }
 MtMetricsCollector >> resultsForClass: aClass in: aPackage [
-	| results |
-	results := (MtClassMetrics on: aClass) collectAll.
-	(self methodsOf: aClass in: aPackage) do: [ :each |
+	"Answer the class results of aClass (a metaclass is replaced by its instance side) whose children are the methods aPackage owns on it. My #packageResults are left as they are."
+
+	| class results |
+	class := aClass instanceSide.
+	results := (MtClassMetrics on: class) collectAll.
+	(self methodsOf: class in: aPackage) do: [ :each |
 		results addChild: (MtMethodMetrics on: each) collectAll ].
 	^ results
 ]
