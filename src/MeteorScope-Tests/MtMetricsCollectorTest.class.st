@@ -185,6 +185,51 @@ MtMetricsCollectorTest >> testExtendedClassOwnsOnlyPackageMethods [
 ]
 
 { #category : 'tests' }
+MtMetricsCollectorTest >> testResultsForClassInPackage [
+	| results |
+	results := MtMetricsCollector new
+		           resultsForClass: MtPackageMetricsFixtureA
+		           in: MtPackageMetricsFixtureA package.
+	self assert: results type equals: #class.
+	self assert: results subject identicalTo: MtPackageMetricsFixtureA.
+	self
+		assertSubjectsOf: results children
+		areIdenticalTo: ((self classResultsNamed: #MtPackageMetricsFixtureA) children collect: [ :each | each subject ]) asArray
+]
+
+{ #category : 'tests' }
+MtMetricsCollectorTest >> testResultsForExtendedClassInPackage [
+	self
+		assertSubjectsOf: (MtMetricsCollector new
+				 resultsForClass: MtPackageMetricsFixtureExtensionTargetA
+				 in: MtPackageMetricsFixtureA package) children
+		areIdenticalTo: {
+				(MtPackageMetricsFixtureExtensionTargetA >> #instanceSideExtension).
+				(MtPackageMetricsFixtureExtensionTargetA class >> #classSideExtension) }.
+	self assert: (MtMetricsCollector new
+			 resultsForClass: MtPackageMetricsFixtureExtensionTargetA
+			 in: MtPackageMetricsFixtureExtensionTargetA package) children isEmpty
+]
+
+{ #category : 'tests' }
+MtMetricsCollectorTest >> testResultsForClassNormalizesMetaclass [
+	| results |
+	results := MtMetricsCollector new
+		           resultsForClass: MtPackageMetricsFixtureA class
+		           in: MtPackageMetricsFixtureA package.
+	self assert: results subject identicalTo: MtPackageMetricsFixtureA.
+	self assert: results children size equals: 3
+]
+
+{ #category : 'tests' }
+MtMetricsCollectorTest >> testResultsForClassDoesNotChangePackageResults [
+	| collectorBefore |
+	collectorBefore := self collector packageResults copy.
+	self collector resultsForClass: MtPackageMetricsFixtureB in: MtPackageMetricsFixtureB package.
+	self assert: self collector packageResults equals: collectorBefore
+]
+
+{ #category : 'tests' }
 MtMetricsCollectorTest >> testMethodLinesOfCodeSumToPackageLinesOfCode [
 	| sum |
 	sum := self collector allMethodResults
