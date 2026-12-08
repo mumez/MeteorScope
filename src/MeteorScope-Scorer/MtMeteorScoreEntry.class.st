@@ -8,7 +8,7 @@ Responsibility:
 
 Collaborators:
 - MtMeteorScoreRule: grades the value and computes the points I hold
-- MtMeteorScorer: creates my subclasses and keeps them in its #breakdown
+- MtMeteorClassScorer: creates my subclasses and keeps them in its #breakdown
 - MtMeteorClassScoreEntry, MtMeteorMethodScoreEntry: my concrete subclasses
 
 Public API and Key Messages:
@@ -17,7 +17,7 @@ Public API and Key Messages:
 - #asDictionary - {#unit -> ... . #value -> ... . #riskGrade -> ... . #points -> ... . #weight -> ...} plus my subclass's evidence
 
 Example:
-  entry := (MtMeteorScorer on: PNGReadWriter) breakdown at: #linesOfCode.
+  entry := (MtMeteorScorer classScorerOf: PNGReadWriter) breakdown at: #linesOfCode.
   entry riskGrade.  ""#high""
   entry points.  ""18.0""
   entry asDictionary.
