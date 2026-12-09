@@ -1,26 +1,27 @@
 "
-I compute the meteor score of one class result: a class as collected within one package by MtMetricsCollector, with the methods that package owns on it as children. The score is a penalty that is 0 when nothing stands out and grows with the size and complexity that make the class a good place to start refactoring.
+I compute the meteor score of one class result: a class as collected within one package by MtMetricsCollector, with the methods that package owns on it as children. When the package only extends the class (#isExtension), I score the extension part: my children are the extension methods the package adds (their number is my class result's children size), and only the method rules apply. The score is a penalty that is 0 when nothing stands out and grows with the size and complexity that make the class a good place to start refactoring.
 
 Responsibility:
 - Apply each of my rules (MtMeteorScoreRule) to my class result and answer the penalized items as score entries (#breakdown), and the total of their points (#score)
-- Grade class rules on the class result's values; shared pools are not graded on rules that exempt them (classSideState)
+- Grade class rules on the class result's values; shared pools are not graded on rules that exempt them (classSideState). Class rules are not applied to an extension part, because the class result's values describe the whole class
 - Grade method rules on the target methods' results: the item earns the points of the worst method, overflow included, plus 0.5 for each other method graded middle or high risk, capped at 9. One method may be penalized by several items
-- Choose the target methods (#targetMethods): the children of my class result (the methods my package owns on the class, trait-provided methods excluded), minus those my exclusion policy rejects (literal-only, no statements, primitive, FFI call)
-- Leave out whole class results that are not scored (#isExcludedFromScore, #exclusionReasons): traits and FFI type classes, as my exclusion policy reports, and classes my package only extends (#extension)
+- Choose the target methods (#targetMethods): the children of my class result (the methods my package owns on the class, trait-provided methods excluded; for an extension, the extension methods my package adds, never those of other packages), minus those my exclusion policy rejects (literal-only, no statements, primitive, FFI call)
+- Leave out whole class results that are not scored (#isExcludedFromScore, #exclusionReasons), as my exclusion policy reports for the class within my package: traits and FFI type classes (also when only extended), and extensions (#extension) when the policy excludes them
 
 Collaborators:
 - MtMetricsResults: my class result and its method children supply every value I grade
 - MtMeteorScoreRule: one item each, with its value selectors, unit, thresholds and weight
-- MtMeteorScoreExclusion: decides which classes and methods are excluded and which classes are shared pools
+- MtMeteorScoreExclusion: decides which classes (within my package) and methods are excluded, whether my package only extends the class, and which classes are shared pools
 - MtMeteorClassScoreEntry, MtMeteorMethodScoreEntry (subclasses of MtMeteorScoreEntry): the score of one class or method item, kept in #breakdown
-- MtMeteorScorer: creates us for every class result of its packages (#classScorers) or for one class (#classScorerOf:), and hands us its rules and exclusion policy
+- MtMeteorScorer: creates us for every class result of its packages (#classScorers) or for one class (#classScorerOf:in:, #classScorerOf:), and hands us its rules and exclusion policy
 
 Public API and Key Messages:
 - MtMeteorClassScorer class >> on: aClassResults in: aPackage - a scorer for aClassResults (type #class) collected within aPackage
 - #score - the sum of the points of all entries in #breakdown; 0 for an excluded class result
 - #breakdown - a Dictionary {item name -> entry} holding only the penalized items; empty for an excluded class result. Each entry is an MtMeteorClassScoreEntry or an MtMeteorMethodScoreEntry with #unit, #value, #riskGrade (#low, #middle or #high), #points (weighted, overflow and spread included) and #weight; method entries also have #worstSelector, #worstSide (#instance or #class) and #otherMiddleOrHighRiskMethodsCount. Among equally bad methods the worst is the first in #targetMethods order
 - #targetMethods - the scored CompiledMethods in the order of my class result's children (instance side first, each side sorted by selector); empty for an excluded class result
-- #exclusionReasons - #(#trait) or #(#ffiType) from my exclusion policy, followed by #extension when the class does not belong to my package; empty when the class result is scored
+- #exclusionReasons - my exclusion policy's #exclusionReasonsOfClass:in: for the class within my package: #(#trait) or #(#ffiType), followed by #extension when the policy excludes extensions and my package only extends the class; empty when the class result is scored
+- #isExtension - true if my package only extends the class; then only the method rules grade the extension part
 - #isExcludedFromScore - true if #exclusionReasons is not empty
 - #subject - the scored Class (always the instance side)
 - #package - the Package my class result was collected in
@@ -34,6 +35,7 @@ Example:
   (meteor breakdown at: #linesOfCode) asDictionary.
   ""=> a Dictionary like {#unit -> #method. #value -> 66. #riskGrade -> #high. #points -> 18.0. #weight -> 1.0. #worstSelector -> #copyPixelsGray:. #worstSide -> #instance. #otherMiddleOrHighRiskMethodsCount -> 20}""
   meteor isExcludedFromScore.
+  (MtMeteorScorer classScorerOf: Object in: aPackageExtendingObject) isExtension.  ""true""
 
 An entry's #asDictionary holds only Symbols and Numbers, so it converts directly to STON or JSON.
 
@@ -63,13 +65,29 @@ MtMeteorClassScorer class >> on: aClassResults in: aPackage [
 		  yourself
 ]
 
+{ #category : 'private' }
+MtMeteorClassScorer >> acceptedMethodResults [
+	"The children my exclusion policy accepts as methods, without checking whether the whole class result is excluded; callers check #isExcludedFromScore once beforehand."
+
+	^ (self results children select: [ :each | self isTargetMethodResults: each ]) asArray
+]
+
+{ #category : 'private' }
+MtMeteorClassScorer >> appliedRules [
+	"Class rules grade values of the whole class, so an extension part is graded by the method rules only."
+
+	^ self isExtension
+		  ifTrue: [ self rules select: [ :each | each isMethodRule ] ]
+		  ifFalse: [ self rules ]
+]
+
 { #category : 'accessing' }
 MtMeteorClassScorer >> breakdown [
 	| breakdown methodResults |
 	breakdown := Dictionary new.
 	self isExcludedFromScore ifTrue: [ ^ breakdown ].
-	methodResults := self targetMethodResults.
-	self rules do: [ :rule |
+	methodResults := self acceptedMethodResults.
+	self appliedRules do: [ :rule |
 		(rule isClassRule
 			 ifTrue: [ self classEntryFor: rule ]
 			 ifFalse: [ self methodEntryFor: rule in: methodResults ]) ifNotNil: [ :entry |
@@ -98,11 +116,7 @@ MtMeteorClassScorer >> exclusion: aScoreExclusion [
 
 { #category : 'accessing' }
 MtMeteorClassScorer >> exclusionReasons [
-	| reasons |
-	reasons := self exclusion exclusionReasonsOfClass: self subject.
-	^ self isExtension
-		  ifTrue: [ reasons , #( #extension ) ]
-		  ifFalse: [ reasons ]
+	^ self exclusion exclusionReasonsOfClass: self subject in: self package
 ]
 
 { #category : 'testing' }
@@ -114,7 +128,7 @@ MtMeteorClassScorer >> isExcludedFromScore [
 MtMeteorClassScorer >> isExtension [
 	"True if my package only extends the class, which another package defines."
 
-	^ self subject package ~= self package
+	^ self exclusion isExtension: self subject in: self package
 ]
 
 { #category : 'private' }
@@ -187,7 +201,7 @@ MtMeteorClassScorer >> subject [
 { #category : 'private' }
 MtMeteorClassScorer >> targetMethodResults [
 	self isExcludedFromScore ifTrue: [ ^ #(  ) ].
-	^ (self results children select: [ :each | self isTargetMethodResults: each ]) asArray
+	^ self acceptedMethodResults
 ]
 
 { #category : 'accessing' }

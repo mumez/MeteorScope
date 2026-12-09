@@ -1,7 +1,7 @@
 "
-I verify MtMeteorScorer, which scores every class of a group of packages through MtMetricsCollector: the instance creation messages (#packageNameMatches:, #packages:, #collector:, #classScorerOf:), the order and contents of #classScorers (one MtMeteorClassScorer per class result, including excluded and extended classes), the rules and exclusion policy it hands to its class scorers, the cache reset by #rules:, #exclusion: and #ffiTypeRoots:, the default rules and the rule factories.
+I verify MtMeteorScorer, which scores every class of a group of packages through MtMetricsCollector: the instance creation messages (#packageNameMatches:, #packages:, #collector:, #classScorerOf:, #classScorerOf:in:), the order and contents of #classScorers (one MtMeteorClassScorer per class result, including excluded classes and the extension parts of extended classes, which are scored by default and excluded when the exclusion policy excludes extensions), the rules and exclusion policy it hands to its class scorers, the cache reset by #rules:, #exclusion:, #excludesExtensions: and #ffiTypeRoots:, the rejection of a package that neither defines nor extends the class by #classScorerOf:in:, the default rules and the rule factories.
 
-The package-level tests score MeteorScope-Tests-PackageFixture, which defines MtPackageMetricsFixtureA and MtPackageMetricsFixtureB and only extends MtPackageMetricsFixtureExtensionTargetA and MtPackageMetricsFixtureExtensionTargetB.
+The package-level tests score MeteorScope-Tests-PackageFixture, which defines MtPackageMetricsFixtureA and MtPackageMetricsFixtureB and only extends MtPackageMetricsFixtureExtensionTargetA (with a 4-argument method, low risk on numberOfArguments) and MtPackageMetricsFixtureExtensionTargetB.
 "
 Class {
 	#name : 'MtMeteorScorerTest',
@@ -48,15 +48,92 @@ MtMeteorScorerTest >> testClassScorersOverSeveralPackagesAreSortedByPackage [
 ]
 
 { #category : 'tests' }
-MtMeteorScorerTest >> testExtendedClassesAreExcluded [
-	| scorers |
+MtMeteorScorerTest >> testExtendedClassesAreScored [
+	"The extension part of MtPackageMetricsFixtureExtensionTargetA has a 4-argument method; that of MtPackageMetricsFixtureExtensionTargetB has nothing to penalize."
+
+	| scorers targetA targetB |
 	scorers := self fixtureScorer classScorers.
+	scorers do: [ :each | self deny: each isExcludedFromScore description: each subject name ].
+	(scorers first: 2) do: [ :each | self deny: each isExtension ].
+	(scorers last: 2) do: [ :each | self assert: each isExtension ].
+	targetA := scorers third.
+	self assert: targetA breakdown keys asArray equals: #( #numberOfArguments ).
+	self assert: targetA score equals: 1.
+	self assert: targetA targetMethods size equals: 1.
+	targetB := scorers fourth.
+	self assert: targetB score equals: 0.
+	self assert: targetB targetMethods isEmpty description: 'its only method is literal-only'
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testExtendedClassesAreExcludedWhenExcludesExtensions [
+	| scorer scorers |
+	scorer := self fixtureScorer.
+	scorer exclusion: (MtMeteorScoreExclusion new
+			 excludesExtensions: true;
+			 yourself).
+	scorers := scorer classScorers.
 	(scorers first: 2) do: [ :each |
 		self deny: each isExcludedFromScore description: each subject name ].
 	(scorers last: 2) do: [ :each |
 		self assert: each exclusionReasons equals: #( #extension ).
 		self assert: each score equals: 0.
+		self assert: each breakdown isEmpty.
 		self assert: each targetMethods isEmpty ]
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testClassScorerOfIn [
+	| meteor |
+	meteor := MtMeteorScorer classScorerOf: MtPackageMetricsFixtureExtensionTargetA in: self fixturePackage.
+	self assert: meteor class equals: MtMeteorClassScorer.
+	self assert: meteor subject identicalTo: MtPackageMetricsFixtureExtensionTargetA.
+	self assert: meteor package identicalTo: self fixturePackage.
+	self assert: meteor isExtension.
+	self
+		assert: (meteor results children collect: [ :each | each subject ]) asArray
+		equals: {
+				(MtPackageMetricsFixtureExtensionTargetA >> #argsExtension:b:c:d:).
+				(MtPackageMetricsFixtureExtensionTargetA >> #instanceSideExtension).
+				(MtPackageMetricsFixtureExtensionTargetA class >> #classSideExtension) }.
+	self assert: meteor score equals: 1
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testClassScorerOfInRejectsUnrelatedPackage [
+	self
+		should: [ MtMeteorScorer classScorerOf: MtMeteorScoreFixture in: self fixturePackage ]
+		raise: Error
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testExcludesExtensions [
+	| scorer before |
+	scorer := self fixtureScorer.
+	before := scorer classScorers.
+	scorer excludesExtensions: true.
+	self assert: scorer exclusion excludesExtensions.
+	self deny: scorer classScorers identicalTo: before.
+	(scorer classScorers last: 2) do: [ :each |
+		self assert: each exclusionReasons equals: #( #extension ) ]
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testClassScorerOfInNormalizesMetaclass [
+	| meteor |
+	meteor := MtMeteorScorer classScorerOf: MtPackageMetricsFixtureExtensionTargetA class in: self fixturePackage.
+	self assert: meteor subject identicalTo: MtPackageMetricsFixtureExtensionTargetA.
+	self assert: meteor results children size equals: 3
+]
+
+{ #category : 'tests' }
+MtMeteorScorerTest >> testScoresInPackageMatchClassScorerOfIn [
+	| inPackage alone |
+	inPackage := self fixtureScorer classScorers detect: [ :each |
+		             each subject == MtPackageMetricsFixtureExtensionTargetA ].
+	alone := MtMeteorScorer classScorerOf: MtPackageMetricsFixtureExtensionTargetA in: self fixturePackage.
+	self assert: inPackage score equals: alone score.
+	self assert: inPackage targetMethods asArray equals: alone targetMethods asArray
 ]
 
 { #category : 'tests' }

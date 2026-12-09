@@ -1,5 +1,5 @@
 "
-I verify MtMeteorScoreExclusion, the meteor score exclusion policy: the class-level rules (traits, FFI type classes with default or custom roots, metaclass normalization), the SharedPool test behind the classSideState exemption, and the method-level rules (literal-only, no statements, primitive, FFI call) with their reasons, on both the instance side and the class side, using the MtScoreExclusionFixture* classes.
+I verify MtMeteorScoreExclusion, the meteor score exclusion policy: the class-level rules (traits, FFI type classes with default or custom roots, metaclass normalization, extensions within a package and the #excludesExtensions switch), the SharedPool test behind the classSideState exemption, and the method-level rules (literal-only, no statements, primitive, FFI call) with their reasons, on both the instance side and the class side, using the MtScoreExclusionFixture* classes.
 "
 Class {
 	#name : 'MtMeteorScoreExclusionTest',
@@ -171,4 +171,67 @@ MtMeteorScoreExclusionTest >> testMethodNotExcluded [
 	#( #notExcluded #braceArrayWithNonLiteral #nonPrimitivePragma #callsNonFFISelectorStartingWithFfi ) do: [ :each |
 		self assert: (exclusion exclusionReasonsOfMethod: (self method: each)) isEmpty description: each ].
 	self assert: (exclusion exclusionReasonsOfMethod: (self classSideMethod: #classNotExcluded)) isEmpty
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testExcludesExtensionsDefaultsToFalse [
+	self deny: MtMeteorScoreExclusion new excludesExtensions.
+	self assert: (MtMeteorScoreExclusion new
+			 excludesExtensions: true;
+			 excludesExtensions)
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testIsExtensionIn [
+	| exclusion fixturePackage |
+	exclusion := MtMeteorScoreExclusion new.
+	fixturePackage := MtPackageMetricsFixtureA package.
+	self assert: (exclusion isExtension: MtPackageMetricsFixtureExtensionTargetA in: fixturePackage).
+	self assert: (exclusion isExtension: MtPackageMetricsFixtureExtensionTargetA class in: fixturePackage).
+	self deny: (exclusion isExtension: MtPackageMetricsFixtureA in: fixturePackage).
+	self deny: (exclusion isExtension: MtPackageMetricsFixtureExtensionTargetA in: MtPackageMetricsFixtureExtensionTargetA package).
+	self deny: (exclusion isExtension: MtMeteorScoreFixture in: fixturePackage) description: 'an unrelated package does not extend the class'
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testExclusionReasonsOfClassInPackage [
+	| exclusion fixturePackage |
+	exclusion := MtMeteorScoreExclusion new.
+	fixturePackage := MtPackageMetricsFixtureA package.
+	self assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureExtensionTargetA in: fixturePackage) isEmpty.
+	self assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureA in: fixturePackage) isEmpty.
+	self assert: (exclusion exclusionReasonsOfClass: MtMeteorScoreFixtureTrait in: fixturePackage) equals: #( #trait ).
+	self
+		assert: (self exclusionWithFixtureRoot exclusionReasonsOfClass: MtScoreExclusionFixtureFFIType in: fixturePackage)
+		equals: #( #ffiType )
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testExclusionReasonsOfClassInPackageWhenExcludesExtensions [
+	| exclusion fixturePackage |
+	exclusion := MtMeteorScoreExclusion new
+		             excludesExtensions: true;
+		             yourself.
+	fixturePackage := MtPackageMetricsFixtureA package.
+	self
+		assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureExtensionTargetA in: fixturePackage)
+		equals: #( #extension ).
+	self
+		assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureExtensionTargetA class in: fixturePackage)
+		equals: #( #extension )
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testExclusionReasonsOfNonExtensionWhenExcludesExtensions [
+	| exclusion fixturePackage |
+	exclusion := MtMeteorScoreExclusion new
+		             excludesExtensions: true;
+		             yourself.
+	fixturePackage := MtPackageMetricsFixtureA package.
+	self assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureA in: fixturePackage) isEmpty.
+	self
+		assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureExtensionTargetA in: MtPackageMetricsFixtureExtensionTargetA package)
+		isEmpty.
+	self assert: (exclusion exclusionReasonsOfClass: MtMeteorScoreFixtureTrait in: fixturePackage) equals: #( #trait ).
+	self assert: (exclusion exclusionReasonsOfClass: MtMeteorScoreFixture in: fixturePackage) isEmpty description: 'an unrelated package does not extend the class'
 ]

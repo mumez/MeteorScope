@@ -3,12 +3,14 @@ I am the exclusion policy of the meteor score: I decide which classes and method
 
 Responsibility:
 - Tell why a class is left out of scoring as a whole (#exclusionReasonsOfClass:): #trait for a trait, #ffiType for an FFI type class (a class inheriting from one of #ffiTypeRoots; the roots themselves are not FFI types)
+- Tell why a class collected within a package is left out as a whole (#exclusionReasonsOfClass:in:): the reasons above, followed by #extension when I exclude extensions (#excludesExtensions, false by default) and the package only extends the class (#isExtension:in:). By default the extension part is scored with the method rules, and my method rules apply to extension methods too
 - Tell whether a class is a SharedPool subclass (#isSharedPool:), whose class-side state is exempt while the class itself is still scored
 - Tell why a method is left out of scoring (#exclusionReasonsOfMethod:): literal-only methods, methods without statements, primitive methods (even with fallback code) and FFI call methods
 - Keep the FFI type roots, configurable so that tests and images without FFI work
 
 Collaborators:
-- MtMeteorClassScorer: asks me for the class and method exclusion reasons and the SharedPool test
+- MtMeteorClassScorer: asks me for the class (within its package) and method exclusion reasons, the extension test and the SharedPool test
+- Package: the package a class is scored within, compared with the class's own package and asked whether it extends the class (#extendsClass:)
 - MtMeteorScorer: holds one of me and hands it to each MtMeteorClassScorer
 - CompiledMethod: supplies the AST (#ast), #pragmas and the sent selectors (#messages) for the method rules
 - ExternalStructure, FFIEnumeration: the default FFI type roots, looked up by name so that I also work in images without FFI
@@ -16,6 +18,9 @@ Collaborators:
 
 Public API and Key Messages:
 - #exclusionReasonsOfClass: aClass - #(#trait), #(#ffiType) or #() (a metaclass is replaced by its instance side; a shared pool is only partially exempt, so it is not listed)
+- #exclusionReasonsOfClass: aClass in: aPackage - the same, followed by #extension when #excludesExtensions is true and aPackage only extends aClass
+- #isExtension: aClass in: aPackage - true if aPackage only extends aClass: aPackage adds methods to aClass, which another package defines (a metaclass is replaced by its instance side); false for a package unrelated to aClass
+- #excludesExtensions / #excludesExtensions: - whether extension parts are excluded as a whole (default false)
 - #exclusionReasonsOfMethod: aCompiledMethod - the matching rules as symbols, in the order #literalOnly, #noStatements, #primitive, #ffiCall (empty when none applies)
 - #isSharedPool: aClass - true if aClass inherits from SharedPool
 - #isFFIType: aClass - true if aClass inherits from any of #ffiTypeRoots
@@ -25,17 +30,21 @@ Public API and Key Messages:
 Example:
   exclusion := MtMeteorScoreExclusion new.
   exclusion exclusionReasonsOfClass: OrderedCollection. ""#()""
+  exclusion excludesExtensions: true.
+  exclusion exclusionReasonsOfClass: OrderedCollection in: aPackageExtendingIt. ""#(#extension)""
   exclusion exclusionReasonsOfMethod: Object >> #yourself. ""#()""
   exclusion isSharedPool: ChronologyConstants.
 
 Internal Representation:
 - ffiTypeRoots - the FFI type root classes; nil until first used, then the defaults unless set with #ffiTypeRoots:
+- excludesExtensions - a Boolean, false unless set with #excludesExtensions:
 "
 Class {
 	#name : 'MtMeteorScoreExclusion',
 	#superclass : 'Object',
 	#instVars : [
-		'ffiTypeRoots'
+		'ffiTypeRoots',
+		'excludesExtensions'
 	],
 	#category : 'MeteorScope-Scorer',
 	#package : 'MeteorScope-Scorer'
@@ -55,6 +64,29 @@ MtMeteorScoreExclusion >> exclusionReasonsOfClass: aClass [
 	class isTrait ifTrue: [ ^ #( #trait ) ].
 	(self isFFIType: class) ifTrue: [ ^ #( #ffiType ) ].
 	^ #(  )
+]
+
+{ #category : 'testing' }
+MtMeteorScoreExclusion >> exclusionReasonsOfClass: aClass in: aPackage [
+	"Answer why aClass, as collected within aPackage, is left out of scoring as a whole: the reasons of #exclusionReasonsOfClass:, followed by #extension when I exclude extensions and aPackage only extends aClass."
+
+	| reasons |
+	reasons := self exclusionReasonsOfClass: aClass.
+	(self excludesExtensions and: [ self isExtension: aClass in: aPackage ]) ifTrue: [
+		^ reasons , #( #extension ) ].
+	^ reasons
+]
+
+{ #category : 'testing' }
+MtMeteorScoreExclusion >> excludesExtensions [
+	"True if the extension part of a class, scored within a package that only extends it, is left out as a whole."
+
+	^ excludesExtensions
+]
+
+{ #category : 'accessing' }
+MtMeteorScoreExclusion >> excludesExtensions: aBoolean [
+	excludesExtensions := aBoolean
 ]
 
 { #category : 'testing' }
@@ -82,6 +114,21 @@ MtMeteorScoreExclusion >> ffiTypeRoots: aCollectionOfClasses [
 { #category : 'testing' }
 MtMeteorScoreExclusion >> hasNoStatements: aCompiledMethod [
 	^ aCompiledMethod ast body statements isEmpty
+]
+
+{ #category : 'initialization' }
+MtMeteorScoreExclusion >> initialize [
+	super initialize.
+	excludesExtensions := false
+]
+
+{ #category : 'testing' }
+MtMeteorScoreExclusion >> isExtension: aClass in: aPackage [
+	"True if aPackage only extends aClass (a metaclass is replaced by its instance side), which another package defines. A package that neither defines nor extends aClass does not extend it."
+
+	| class |
+	class := aClass instanceSide.
+	^ class package ~= aPackage and: [ aPackage extendsClass: class ]
 ]
 
 { #category : 'testing' }

@@ -3,13 +3,13 @@ I compute the meteor score of every class of a group of packages. The meteor sco
 
 Responsibility:
 - Collect the packages to score, given as a name pattern (#packageNameMatches:), a collection of packages (#packages:), or an MtMetricsCollector that has already collected them (#collector:)
-- Answer one MtMeteorClassScorer per class result of the collector (#classScorers), including the excluded ones (traits, FFI type classes, classes a package only extends), so that the reason for each exclusion stays visible
-- Score a single class within its own package (#classScorerOf:)
-- Hold the rules (the default rules unless set) and the exclusion policy (MtMeteorScoreExclusion) handed to every class scorer; changing either drops the class scorers built so far
+- Answer one MtMeteorClassScorer per class result of the collector (#classScorers), including the excluded ones (traits, FFI type classes, and extensions when my exclusion policy excludes them), so that the reason for each exclusion stays visible. For a class a package only extends, the class scorer grades the extension part, the extension methods that package adds, with the method rules only
+- Score a single class within a given package (#classScorerOf:in:) or within its own package (#classScorerOf:)
+- Hold the rules (the default rules unless set) and the exclusion policy (MtMeteorScoreExclusion) handed to every class scorer; changing either (including #excludesExtensions: and #ffiTypeRoots:) drops the class scorers built so far
 - Build the default rules and the rule factories
 
 Collaborators:
-- MtMetricsCollector: collects the package -> class -> method results; #resultsForClass:in: collects a single class
+- MtMetricsCollector: collects the package -> class -> method results; #resultsForClass:in: collects a single class (for an extended class, its children are the extension methods the package adds)
 - MtMeteorClassScorer: scores one class result
 - MtMeteorScoreRule: one item each, with its value selectors, unit, thresholds and weight
 - MtMeteorScoreExclusion: the exclusion policy shared by my class scorers
@@ -18,21 +18,29 @@ Public API and Key Messages:
 - MtMeteorScorer class >> packageNameMatches: aPattern - a scorer for the packages matching aPattern (see MtMetricsCollector)
 - MtMeteorScorer class >> packages: aCollectionOfPackages - a scorer for the given packages
 - MtMeteorScorer class >> collector: aCollector - a scorer reusing the results aCollector has collected
-- MtMeteorScorer class >> classScorerOf: aClass - an MtMeteorClassScorer for aClass within its own package (a metaclass is replaced by its instance side), with the default rules and exclusion policy
+- MtMeteorScorer class >> classScorerOf: aClass in: aPackage - an MtMeteorClassScorer for aClass within aPackage (a metaclass is replaced by its instance side), with the default rules and exclusion policy; when aPackage only extends aClass, it scores the extension part; an error is signaled when aPackage neither defines nor extends aClass
+- MtMeteorScorer class >> classScorerOf: aClass - the same within the class's own package
 - MtMeteorScorer class >> defaultRules - a fresh Array of the default rules (thresholds decided in the 2026-12 survey, every weight 1.0)
 - MtMeteorScorer class >> classRule:selectors:thresholds:, classRule:selectors:thresholds:exemptsSharedPools:, methodRule:selectors:thresholds: - rule factories
-- #classScorers - an Array of MtMeteorClassScorer, one per class result, in the collector's order (packages sorted by name, then classes sorted by name); a class in several packages appears once per package. Built on first use and kept until #rules:, #exclusion: or #ffiTypeRoots: is sent
+- #classScorers - an Array of MtMeteorClassScorer, one per class result, in the collector's order (packages sorted by name, then classes sorted by name); a class in several packages appears once per package (once for its defining package and once for each package extending it, since extensions are scored by default). Built on first use and kept until #rules:, #exclusion:, #excludesExtensions: or #ffiTypeRoots: is sent
 - #collector - the MtMetricsCollector holding the results
 - #rules / #rules: - the rules applied (the default rules unless set); change a rule's #weight: to reweight an item
 - #exclusion / #exclusion: - the exclusion policy (a new MtMeteorScoreExclusion unless set)
+- #excludesExtensions: aBoolean - forwarded to the exclusion policy; true leaves the extension parts out as #extension
 - #ffiTypeRoots: aCollection - forwarded to the exclusion policy, to choose which classes count as FFI type roots
 
 Example:
   scorer := MtMeteorScorer packageNameMatches: 'Soil*'.
+  ""a class appears once per package that defines or extends it, so rank the whole classes only""
+  scorer classScorers
+    reject: [ :each | each isExcludedFromScore or: [ each isExtension ] ]
+    thenCollect: [ :each | each subject -> each score ].
+  ""or keep the extension parts, keyed by package too""
   scorer classScorers
     reject: [ :each | each isExcludedFromScore ]
-    thenCollect: [ :each | each subject -> each score ].
+    thenCollect: [ :each | { each package name. each subject. each score } ].
   (MtMeteorScorer classScorerOf: PNGReadWriter) score.  ""e.g. 48""
+  (MtMeteorScorer classScorerOf: Object in: aPackageExtendingObject) breakdown.  ""method items of the extension part only""
 
 Internal Representation:
 - collector - the MtMetricsCollector whose class results are scored
@@ -97,11 +105,20 @@ MtMeteorScorer class >> methodRule: aSymbol selectors: anArray thresholds: aThre
 
 { #category : 'instance creation' }
 MtMeteorScorer class >> classScorerOf: aClass [
+	^ self classScorerOf: aClass in: aClass instanceSide package
+]
+
+{ #category : 'instance creation' }
+MtMeteorScorer class >> classScorerOf: aClass in: aPackage [
+	"Answer a class scorer for aClass (a metaclass is replaced by its instance side) as collected within aPackage. When aPackage only extends aClass, its extension part is scored. Signal an error when aPackage neither defines nor extends aClass."
+
 	| class |
 	class := aClass instanceSide.
+	(class package = aPackage or: [ aPackage extendsClass: class ]) ifFalse: [
+		^ self error: ('{1} neither defines nor extends {2}' format: { aPackage name. class name }) ].
 	^ MtMeteorClassScorer
-		  on: (MtMetricsCollector new resultsForClass: class in: class package)
-		  in: class package
+		  on: (MtMetricsCollector new resultsForClass: class in: aPackage)
+		  in: aPackage
 ]
 
 { #category : 'instance creation' }
@@ -152,6 +169,12 @@ MtMeteorScorer >> exclusion [
 { #category : 'accessing' }
 MtMeteorScorer >> exclusion: aScoreExclusion [
 	exclusion := aScoreExclusion.
+	self resetClassScorers
+]
+
+{ #category : 'accessing' }
+MtMeteorScorer >> excludesExtensions: aBoolean [
+	self exclusion excludesExtensions: aBoolean.
 	self resetClassScorers
 ]
 
