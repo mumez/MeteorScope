@@ -9,7 +9,7 @@ Responsibility:
 - Keep the FFI type roots, configurable so that tests and images without FFI work
 
 Collaborators:
-- MtMeteorClassScorer: asks me for the class (within its package) and method exclusion reasons, the extension test and the SharedPool test
+- MtMeteorClassScorer: asks me whether a class (within its package) or a method is excluded, for the class exclusion reasons, the extension test and the SharedPool test
 - Package: the package a class is scored within, compared with the class's own package and asked whether it extends the class (#extendsClass:)
 - MtMeteorScorer: holds one of me and hands it to each MtMeteorClassScorer
 - CompiledMethod: supplies the AST (#ast), #pragmas and the sent selectors (#messages) for the method rules
@@ -19,9 +19,11 @@ Collaborators:
 Public API and Key Messages:
 - #exclusionReasonsOfClass: aClass - #(#trait), #(#ffiType) or #() (a metaclass is replaced by its instance side; a shared pool is only partially exempt, so it is not listed)
 - #exclusionReasonsOfClass: aClass in: aPackage - the same, followed by #extension when #excludesExtensions is true and aPackage only extends aClass
+- #isExcludedClass: aClass in: aPackage - true if #exclusionReasonsOfClass:in: answers any reason
 - #isExtension: aClass in: aPackage - true if aPackage only extends aClass: aPackage adds methods to aClass, which another package defines (a metaclass is replaced by its instance side); false for a package unrelated to aClass
 - #excludesExtensions / #excludesExtensions: - whether extension parts are excluded as a whole (default false)
 - #exclusionReasonsOfMethod: aCompiledMethod - the matching rules as symbols, in the order #literalOnly, #noStatements, #primitive, #ffiCall (empty when none applies)
+- #isExcludedMethod: aCompiledMethod - true if #exclusionReasonsOfMethod: answers any reason
 - #isSharedPool: aClass - true if aClass inherits from SharedPool
 - #isFFIType: aClass - true if aClass inherits from any of #ffiTypeRoots
 - #isLiteralOnly:, #hasNoStatements:, #isPrimitive:, #isFFICall: - the single method rules
@@ -120,6 +122,20 @@ MtMeteorScoreExclusion >> hasNoStatements: aCompiledMethod [
 MtMeteorScoreExclusion >> initialize [
 	super initialize.
 	excludesExtensions := false
+]
+
+{ #category : 'testing' }
+MtMeteorScoreExclusion >> isExcludedClass: aClass in: aPackage [
+	"True if aClass, as collected within aPackage, is left out of scoring as a whole."
+
+	^ (self exclusionReasonsOfClass: aClass in: aPackage) notEmpty
+]
+
+{ #category : 'testing' }
+MtMeteorScoreExclusion >> isExcludedMethod: aCompiledMethod [
+	"True if aCompiledMethod is left out of scoring."
+
+	^ (self exclusionReasonsOfMethod: aCompiledMethod) notEmpty
 ]
 
 { #category : 'testing' }

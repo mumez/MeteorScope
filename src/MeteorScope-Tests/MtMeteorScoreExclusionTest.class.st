@@ -235,3 +235,29 @@ MtMeteorScoreExclusionTest >> testExclusionReasonsOfNonExtensionWhenExcludesExte
 	self assert: (exclusion exclusionReasonsOfClass: MtMeteorScoreFixtureTrait in: fixturePackage) equals: #( #trait ).
 	self assert: (exclusion exclusionReasonsOfClass: MtMeteorScoreFixture in: fixturePackage) isEmpty description: 'an unrelated package does not extend the class'
 ]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testIsExcludedClassInPackage [
+	| exclusion fixturePackage |
+	exclusion := self exclusionWithFixtureRoot.
+	fixturePackage := MtPackageMetricsFixtureA package.
+	self assert: (exclusion isExcludedClass: MtMeteorScoreFixtureTrait in: fixturePackage).
+	self assert: (exclusion isExcludedClass: MtScoreExclusionFixtureFFIType in: fixturePackage).
+	self assert: (exclusion isExcludedClass: MtScoreExclusionFixtureFFIType class in: fixturePackage).
+	self deny: (exclusion isExcludedClass: MtPackageMetricsFixtureA in: fixturePackage).
+	self deny: (exclusion isExcludedClass: MtPackageMetricsFixtureExtensionTargetA in: fixturePackage).
+	exclusion excludesExtensions: true.
+	self assert: (exclusion isExcludedClass: MtPackageMetricsFixtureExtensionTargetA in: fixturePackage).
+	self deny: (exclusion isExcludedClass: MtPackageMetricsFixtureA in: fixturePackage)
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testIsExcludedMethod [
+	| exclusion |
+	exclusion := MtMeteorScoreExclusion new.
+	#( #literalArray #commentOnly #primitiveWithFallback #primitiveWithoutFallback #callsFFI ) do: [ :each |
+		self assert: (exclusion isExcludedMethod: (self method: each)) description: each ].
+	self deny: (exclusion isExcludedMethod: (self method: #notExcluded)).
+	self assert: (exclusion isExcludedMethod: (self classSideMethod: #classLiteralString)).
+	self deny: (exclusion isExcludedMethod: (self classSideMethod: #classNotExcluded))
+]

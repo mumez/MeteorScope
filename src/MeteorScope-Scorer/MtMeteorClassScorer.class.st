@@ -22,7 +22,7 @@ Public API and Key Messages:
 - #targetMethods - the scored CompiledMethods in the order of my class result's children (instance side first, each side sorted by selector); empty for an excluded class result
 - #exclusionReasons - my exclusion policy's #exclusionReasonsOfClass:in: for the class within my package: #(#trait) or #(#ffiType), followed by #extension when the policy excludes extensions and my package only extends the class; empty when the class result is scored
 - #isExtension - true if my package only extends the class; then only the method rules grade the extension part
-- #isExcludedFromScore - true if #exclusionReasons is not empty
+- #isExcludedFromScore - true if my exclusion policy excludes the class within my package (#isExcludedClass:in:), i.e. #exclusionReasons is not empty
 - #subject - the scored Class (always the instance side)
 - #package - the Package my class result was collected in
 - #results - my class result
@@ -66,13 +66,6 @@ MtMeteorClassScorer class >> on: aClassResults in: aPackage [
 ]
 
 { #category : 'private' }
-MtMeteorClassScorer >> acceptedMethodResults [
-	"The children my exclusion policy accepts as methods, without checking whether the whole class result is excluded; callers check #isExcludedFromScore once beforehand."
-
-	^ (self results children select: [ :each | self isTargetMethodResults: each ]) asArray
-]
-
-{ #category : 'private' }
 MtMeteorClassScorer >> appliedRules [
 	"Class rules grade values of the whole class, so an extension part is graded by the method rules only."
 
@@ -86,7 +79,7 @@ MtMeteorClassScorer >> breakdown [
 	| breakdown methodResults |
 	breakdown := Dictionary new.
 	self isExcludedFromScore ifTrue: [ ^ breakdown ].
-	methodResults := self acceptedMethodResults.
+	methodResults := self targetMethodResults.
 	self appliedRules do: [ :rule |
 		(rule isClassRule
 			 ifTrue: [ self classEntryFor: rule ]
@@ -121,7 +114,7 @@ MtMeteorClassScorer >> exclusionReasons [
 
 { #category : 'testing' }
 MtMeteorClassScorer >> isExcludedFromScore [
-	^ self exclusionReasons notEmpty
+	^ self exclusion isExcludedClass: self subject in: self package
 ]
 
 { #category : 'testing' }
@@ -129,11 +122,6 @@ MtMeteorClassScorer >> isExtension [
 	"True if my package only extends the class, which another package defines."
 
 	^ self exclusion isExtension: self subject in: self package
-]
-
-{ #category : 'private' }
-MtMeteorClassScorer >> isTargetMethodResults: aMethodResults [
-	^ (self exclusion exclusionReasonsOfMethod: aMethodResults subject) isEmpty
 ]
 
 { #category : 'private' }
@@ -200,8 +188,10 @@ MtMeteorClassScorer >> subject [
 
 { #category : 'private' }
 MtMeteorClassScorer >> targetMethodResults [
+	"The results of the methods to score, extension methods included: none if the class result is excluded as a whole, otherwise my children minus the excluded methods."
+
 	self isExcludedFromScore ifTrue: [ ^ #(  ) ].
-	^ self acceptedMethodResults
+	^ (self results children reject: [ :each | self exclusion isExcludedMethod: each subject ]) asArray
 ]
 
 { #category : 'accessing' }

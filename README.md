@@ -180,6 +180,7 @@ To build rules of your own, use the factories `MtMeteorScorer classRule:selector
 ```smalltalk
 exclusion := MtMeteorScoreExclusion new.
 exclusion exclusionReasonsOfMethod: ClassA >> #methodA.   "the matching rules, e.g. #(#noStatements #primitive); empty if none"
+exclusion isExcludedMethod: ClassA >> #methodA.   "true if any of the rules matches"
 exclusion isLiteralOnly: aMethod.      "#literalOnly: every statement (ignoring ^) is a literal, literal array, or brace array of literals (nesting allowed)"
 exclusion hasNoStatements: aMethod.    "#noStatements: empty or comment-only method"
 exclusion isPrimitive: aMethod.        "#primitive: has a <primitive: ...> pragma, even with fallback code"
@@ -187,6 +188,7 @@ exclusion isFFICall: aMethod.          "#ffiCall: sends a selector beginning wit
 
 exclusion exclusionReasonsOfClass: ClassA.   "#(#trait), #(#ffiType) or #()"
 exclusion exclusionReasonsOfClass: ClassA in: aPackage.   "the same, followed by #extension when excludesExtensions is true and aPackage only extends ClassA"
+exclusion isExcludedClass: ClassA in: aPackage.   "true if there is any such reason"
 exclusion isExtension: ClassA in: aPackage.   "true if aPackage only extends ClassA"
 exclusion excludesExtensions: true.   "exclude extension parts as a whole (default false: they are scored with the method rules)"
 exclusion isFFIType: ClassA.           "#ffiType: subclass of ExternalStructure or FFIEnumeration (see ffiTypeRoots / ffiTypeRoots:)"
