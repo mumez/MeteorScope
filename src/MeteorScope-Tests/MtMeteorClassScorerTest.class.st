@@ -1,5 +1,5 @@
 "
-I verify MtMeteorClassScorer against dedicated fixtures with known breakdowns (the entry classes and their readers): class items (numberOfVariables, classSideState, depthInProject, totalMethods), method items aggregated over the instance and class sides (worst method plus capped spread), exclusion of primitive and trait-provided methods, the SharedPool exemption from classSideState, exclusion of traits, FFI type classes and classes the scored package only extends, metaclass normalization by MtMeteorScorer class >> #classScorerOf:, and rule weights. Most scorers come from MtMeteorScorer class >> #classScorerOf:, which scores a class within its own package.
+I verify MtMeteorClassScorer against dedicated fixtures with known breakdowns (the entry classes and their readers): class items (numberOfVariables, classSideState, depthInProject, totalMethods), method items aggregated over the instance and class sides (worst method plus capped spread), exclusion of primitive and trait-provided methods, the SharedPool exemption from classSideState, exclusion of traits and FFI type classes (also when scored within another package), scoring of the extension part of classes the scored package only extends (method rules only, excluded as a whole when the exclusion policy excludes extensions), metaclass normalization by MtMeteorScorer class >> #classScorerOf:, and rule weights. Most scorers come from MtMeteorScorer class >> #classScorerOf:, which scores a class within its own package.
 "
 Class {
 	#name : 'MtMeteorClassScorerTest',
@@ -207,21 +207,112 @@ MtMeteorClassScorerTest >> testSubjectAndPackage [
 	self assert: meteor results subject identicalTo: MtMeteorScoreFixture
 ]
 
-{ #category : 'tests' }
-MtMeteorClassScorerTest >> testExtendedClassIsExcluded [
-	"MeteorScope-Tests-PackageFixture only extends MtPackageMetricsFixtureExtensionTargetA, which MeteorScope-Tests defines."
+{ #category : 'private' }
+MtMeteorClassScorerTest >> extensionScorerOf: aClass [
+	"A scorer for aClass within MeteorScope-Tests-PackageFixture, which does not define it (and extends only the MtPackageMetricsFixtureExtensionTarget* classes)."
 
-	| package meteor |
+	| package |
 	package := MtPackageMetricsFixtureA package.
-	meteor := MtMeteorClassScorer
-		          on: (MtMetricsCollector new resultsForClass: MtPackageMetricsFixtureExtensionTargetA in: package)
-		          in: package.
-	self assert: meteor results children size equals: 2.
+	^ MtMeteorClassScorer
+		  on: (MtMetricsCollector new resultsForClass: aClass in: package)
+		  in: package
+]
+
+{ #category : 'tests' }
+MtMeteorClassScorerTest >> testExtensionIsScored [
+	"MeteorScope-Tests-PackageFixture only extends MtPackageMetricsFixtureExtensionTargetA, which MeteorScope-Tests defines; its extension part is scored, not excluded."
+
+	| meteor |
+	meteor := self extensionScorerOf: MtPackageMetricsFixtureExtensionTargetA.
+	self assert: meteor isExtension.
+	self assert: meteor results children size equals: 3.
+	self deny: meteor isExcludedFromScore.
+	self assert: meteor exclusionReasons isEmpty.
+	self
+		assert: (meteor targetMethods collect: [ :each | each selector ]) asArray
+		equals: #( #argsExtension:b:c:d: )
+]
+
+{ #category : 'tests' }
+MtMeteorClassScorerTest >> testExtensionBreakdown [
+	"The extension part of MtPackageMetricsFixtureExtensionTargetA has a 4-argument method, its only penalized item."
+
+	| meteor entry |
+	meteor := self extensionScorerOf: MtPackageMetricsFixtureExtensionTargetA.
+	self assert: meteor breakdown keys asArray equals: #( #numberOfArguments ).
+	entry := meteor breakdown at: #numberOfArguments.
+	self assert: entry class equals: MtMeteorMethodScoreEntry.
+	self assert: entry value equals: 4.
+	self assert: entry riskGrade equals: #low.
+	self assert: entry worstSelector equals: #argsExtension:b:c:d:.
+	self assert: meteor score equals: 1
+]
+
+{ #category : 'tests' }
+MtMeteorClassScorerTest >> testExtensionIsExcludedWhenExcludesExtensions [
+	| meteor |
+	meteor := (self extensionScorerOf: MtPackageMetricsFixtureExtensionTargetA)
+		          exclusion: (MtMeteorScoreExclusion new
+				           excludesExtensions: true;
+				           yourself);
+		          yourself.
 	self assert: meteor isExcludedFromScore.
 	self assert: meteor exclusionReasons equals: #( #extension ).
 	self assert: meteor score equals: 0.
 	self assert: meteor breakdown isEmpty.
 	self assert: meteor targetMethods isEmpty
+]
+
+{ #category : 'tests' }
+MtMeteorClassScorerTest >> testClassRulesAreNotAppliedToExtension [
+	"MtPackageMetricsFixtureExtensionTargetA has an inheritanceDepth of 2, which the class rule below grades middle risk within its own package; that value describes the whole class, so the extension part is not graded on it."
+
+	| rules own extension |
+	rules := { (MtMeteorScorer classRule: #inheritanceDepth selectors: #( #inheritanceDepth ) thresholds: #( 1 2 3 )) }.
+	own := (MtMeteorScorer classScorerOf: MtPackageMetricsFixtureExtensionTargetA)
+		       rules: rules;
+		       yourself.
+	self deny: own isExtension.
+	self assert: (own breakdown at: #inheritanceDepth) riskGrade equals: #middle.
+	extension := (self extensionScorerOf: MtPackageMetricsFixtureExtensionTargetA)
+		             rules: rules;
+		             yourself.
+	self assert: extension isExtension.
+	self deny: extension isExcludedFromScore.
+	self assert: extension breakdown isEmpty.
+	self assert: extension score equals: 0
+]
+
+{ #category : 'tests' }
+MtMeteorClassScorerTest >> testExtensionMethodsAreFilteredByMethodExclusionRules [
+	"MtPackageMetricsFixtureExtensionTargetA's extension methods #instanceSideExtension and #classSideExtension are literal-only."
+
+	| meteor |
+	meteor := self extensionScorerOf: MtPackageMetricsFixtureExtensionTargetA.
+	self assert: meteor results children size equals: 3.
+	self assert: (meteor targetMethods collect: [ :each | each selector ]) asArray equals: #( #argsExtension:b:c:d: )
+]
+
+{ #category : 'tests' }
+MtMeteorClassScorerTest >> testTraitIsExcludedInAnotherPackage [
+	| meteor |
+	meteor := self extensionScorerOf: MtMeteorScoreFixtureTrait.
+	self assert: meteor exclusionReasons equals: #( #trait ).
+	self assert: meteor score equals: 0.
+	self assert: meteor breakdown isEmpty
+]
+
+{ #category : 'tests' }
+MtMeteorClassScorerTest >> testFFITypeIsExcludedInAnotherPackage [
+	| meteor |
+	meteor := (self extensionScorerOf: MtScoreExclusionFixtureFFIType)
+		          exclusion: (MtMeteorScoreExclusion new
+				           ffiTypeRoots: { MtScoreExclusionFixtureFFIRoot };
+				           yourself);
+		          yourself.
+	self assert: meteor exclusionReasons equals: #( #ffiType ).
+	self assert: meteor score equals: 0.
+	self assert: meteor breakdown isEmpty
 ]
 
 { #category : 'tests' }

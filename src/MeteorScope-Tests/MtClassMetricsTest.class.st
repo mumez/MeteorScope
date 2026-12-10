@@ -148,12 +148,12 @@ MtClassMetricsTest >> testTraitMetricsWithoutTraits [
 
 { #category : 'tests' }
 MtClassMetricsTest >> testNumberOfMethodsExcludesForeignExtensions [
-	"MtPackageMetricsFixtureExtensionTargetA only has extensions from MeteorScope-Tests-PackageFixture: one on each side."
+	"MtPackageMetricsFixtureExtensionTargetA only has extensions from MeteorScope-Tests-PackageFixture: two on the instance side, one on the class side."
 
 	| metrics |
 	metrics := MtClassMetrics on: MtPackageMetricsFixtureExtensionTargetA.
 	self assert: metrics numberOfMethods equals: 0.
-	self assert: metrics numberOfForeignExtensionMethods equals: 1.
+	self assert: metrics numberOfForeignExtensionMethods equals: 2.
 	self assert: metrics numberOfClassMethods equals: 0.
 	self assert: metrics numberOfForeignExtensionClassMethods equals: 1.
 	self assert: metrics numberOfTraitMethods equals: 0.
@@ -174,7 +174,7 @@ MtClassMetricsTest >> testNumberOfMethodsExcludesInstanceSideOnlyForeignExtensio
 MtClassMetricsTest >> testForeignExtensionMetricsOnMetaclassMeasureInstanceSide [
 	| metrics |
 	metrics := MtClassMetrics on: MtPackageMetricsFixtureExtensionTargetA class.
-	self assert: metrics numberOfForeignExtensionMethods equals: 1.
+	self assert: metrics numberOfForeignExtensionMethods equals: 2.
 	self assert: metrics numberOfForeignExtensionClassMethods equals: 1
 ]
 

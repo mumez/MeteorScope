@@ -117,11 +117,16 @@ The meteor score of a class: a penalty score that is 0 when nothing stands out a
 ```smalltalk
 scorer := MtMeteorScorer packageNameMatches: 'Soil*'.   "or packages: aCollectionOfPackages, or collector: aCollector"
 scorer classScorers.           "one MtMeteorClassScorer per class result, in the collector's order"
+"A class appears once for its defining package and once for each package extending it,
+ so to rank whole classes, skip the extension parts (or key the results by package too)"
 scorer classScorers
-    reject: [ :each | each isExcludedFromScore ]
+    reject: [ :each | each isExcludedFromScore or: [ each isExtension ] ]
     thenCollect: [ :each | each subject -> each score ].
+scorer excludesExtensions: true.   "leave the extension parts out as #extension (they are scored by default)"
 
 meteor := MtMeteorScorer classScorerOf: PNGReadWriter.   "one class, scored within its own package"
+"MtMeteorScorer classScorerOf: ClassA in: aPackage scores ClassA within aPackage; if aPackage only extends it, its extension part;
+ an error is signaled if aPackage neither defines nor extends ClassA"
 meteor score.                  "sum of the item points, e.g. 48"
 meteor breakdown.              "{item name -> score entry} for the penalized items only"
 (meteor breakdown at: #linesOfCode) worstSelector.   "#copyPixelsGray:"
@@ -129,14 +134,17 @@ meteor breakdown.              "{item name -> score entry} for the penalized ite
 "=> a Dictionary like {#unit -> #method. #value -> 66. #riskGrade -> #high. #points -> 18.0. #weight -> 1.0.
     #worstSelector -> #copyPixelsGray:. #worstSide -> #instance. #otherMiddleOrHighRiskMethodsCount -> 20}"
 meteor targetMethods.          "the methods the method items look at"
-meteor isExcludedFromScore.    "true for traits, FFI type classes and extended classes (score 0, empty breakdown)"
+meteor isExcludedFromScore.    "true for traits and FFI type classes, and for extensions when the policy excludes them (score 0, empty breakdown)"
 meteor exclusionReasons.       "e.g. #(#trait), #(#ffiType), #(#extension) or #()"
+meteor isExtension.            "true if the package only extends the class: the extension part is scored"
 meteor subject.                "the scored class"
 meteor package.                "the package the class result was collected in"
 meteor results.                "the class's MtMetricsResults; its children are the method results"
 ```
 
-`classScorers` holds every class result of the collector, the excluded ones included, so the reason for each exclusion stays visible; a class in several packages appears once per package. The class scorers share the scorer's rules and exclusion policy. They are built on first use and rebuilt after `rules:`, `exclusion:` or `ffiTypeRoots:`. Passing a metaclass to `classScorerOf:` scores its instance side.
+`classScorers` holds every class result of the collector, the excluded ones included, so the reason for each exclusion stays visible; a class in several packages appears once per package. The class scorers share the scorer's rules and exclusion policy. They are built on first use and rebuilt after `rules:`, `exclusion:`, `excludesExtensions:` or `ffiTypeRoots:`. Passing a metaclass to `classScorerOf:` or `classScorerOf:in:` scores its instance side.
+
+Extensions: for a class a package only extends, the class scorer grades the extension part, i.e. the extension methods that package adds (the children of the extended class result; their number is that children size). Only the method rules apply: the class rules are skipped, because the class result values describe the whole class, not the extension part. The method exclusion rules apply to extension methods too, and methods other packages add to a class are never scored with it. An extension of a trait or an FFI type class is excluded as a whole (`#trait` / `#ffiType`). Extension scoring is on by default; `exclusion excludesExtensions: true` excludes every extension as a whole with `#extension`. The number of extended classes is the package metric `numberOfExtendedClasses`; it is not graded.
 
 Items and thresholds (a value at or above a threshold earns that risk grade):
 
@@ -159,7 +167,7 @@ Points:
 - A class item earns the points of the class's value.
 - A method item earns the points of the worst target method (overflow included) plus 0.5 for each other target method graded middle or high risk, capped at 9. One method may be penalized by several items. Among equally bad methods, the worst is the first in `targetMethods` order (instance side first, then by selector).
 - Each item's points are multiplied by its rule's weight (1.0 by default); `score` is the sum of the items.
-- Target methods are the children of the class result (the methods the package owns on the class, trait-provided methods excluded), minus those the exclusion policy rejects (see Score exclusions).
+- Target methods are the children of the class result (the methods the package owns on the class, trait-provided methods excluded; for an extended class, the extension methods the package adds), minus those the exclusion policy rejects (see Score exclusions).
 
 Each item is an `MtMeteorScoreRule` (item name, unit, value selectors, thresholds, weight). Its value selectors name metrics (the `metrics` category of `MtClassMetrics` / `MtMethodMetrics`) and are read from the class or method results; any other selector signals `KeyNotFound`. `MtMeteorScorer defaultRules` answers a fresh set; reweight or replace them with `rules` / `rules:`, e.g. `(scorer rules detect: [ :r | r name = #linesOfCode ]) weight: 2.0`. Each breakdown entry is an immutable `MtMeteorClassScoreEntry` or `MtMeteorMethodScoreEntry` (both subclasses of `MtMeteorScoreEntry`) with readers `ruleName`, `unit`, `value`, `riskGrade`, `points` and `weight`; method entries add `worstSelector`, `worstSide` and `otherMiddleOrHighRiskMethodsCount`. An entry's `asDictionary` holds only Symbols and Numbers, so it converts directly to STON or JSON.
 
@@ -172,19 +180,24 @@ To build rules of your own, use the factories `MtMeteorScorer classRule:selector
 ```smalltalk
 exclusion := MtMeteorScoreExclusion new.
 exclusion exclusionReasonsOfMethod: ClassA >> #methodA.   "the matching rules, e.g. #(#noStatements #primitive); empty if none"
+exclusion isExcludedMethod: ClassA >> #methodA.   "true if any of the rules matches"
 exclusion isLiteralOnly: aMethod.      "#literalOnly: every statement (ignoring ^) is a literal, literal array, or brace array of literals (nesting allowed)"
 exclusion hasNoStatements: aMethod.    "#noStatements: empty or comment-only method"
 exclusion isPrimitive: aMethod.        "#primitive: has a <primitive: ...> pragma, even with fallback code"
 exclusion isFFICall: aMethod.          "#ffiCall: sends a selector beginning with ffiCall"
 
 exclusion exclusionReasonsOfClass: ClassA.   "#(#trait), #(#ffiType) or #()"
+exclusion exclusionReasonsOfClass: ClassA in: aPackage.   "the same, followed by #extension when excludesExtensions is true and aPackage only extends ClassA"
+exclusion isExcludedClass: ClassA in: aPackage.   "true if there is any such reason"
+exclusion isExtension: ClassA in: aPackage.   "true if aPackage only extends ClassA"
+exclusion excludesExtensions: true.   "exclude extension parts as a whole (default false: they are scored with the method rules)"
 exclusion isFFIType: ClassA.           "#ffiType: subclass of ExternalStructure or FFIEnumeration (see ffiTypeRoots / ffiTypeRoots:)"
 exclusion isSharedPool: ClassA.        "subclass of SharedPool: only its class-side state is exempt, so it is not an exclusion reason"
 
 scorer exclusion: exclusion.           "use it for every class scorer; scorer ffiTypeRoots: { ... } changes the roots"
 ```
 
-An excluded method is left out of method-level scoring only; it still counts toward its class's `numberOfMethods` / `numberOfClassMethods`. An excluded class is left out of scoring as a whole. `MtMeteorClassScorer` adds a third class-level reason, `#extension`, for a class its package only extends (the class belongs to another package); extension methods are not scored yet. Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
+An excluded method is left out of method-level scoring only; it still counts toward its class's `numberOfMethods` / `numberOfClassMethods`. An excluded class is left out of scoring as a whole. A third class-level reason, `#extension`, applies to a class the package only extends (the class belongs to another package), but only when `excludesExtensions` is true; by default the extension part is scored with the method rules (see Meteor score). Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
 
 ### MtMetricsCollector
 

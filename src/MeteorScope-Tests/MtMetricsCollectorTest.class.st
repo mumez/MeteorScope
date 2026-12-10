@@ -1,7 +1,7 @@
 "
 I verify that MtMetricsCollector builds a tree of MtMetricsResults (package -> class -> method) for the packages whose names match a pattern.
 
-Most tests collect the MeteorScope-Tests-PackageFixture package, which defines MtPackageMetricsFixtureA (2 instance-side methods, 1 class-side method) and MtPackageMetricsFixtureB (1 method), and extends MtPackageMetricsFixtureExtensionTargetA on both sides and MtPackageMetricsFixtureExtensionTargetB on the instance side. Tests that also match MeteorScope-Tests never assert exact counts for it, because that package grows as tests are added.
+Most tests collect the MeteorScope-Tests-PackageFixture package, which defines MtPackageMetricsFixtureA (2 instance-side methods, 1 class-side method) and MtPackageMetricsFixtureB (1 method), and extends MtPackageMetricsFixtureExtensionTargetA on both sides (2 instance-side methods, 1 class-side method) and MtPackageMetricsFixtureExtensionTargetB on the instance side. Tests that also match MeteorScope-Tests never assert exact counts for it, because that package grows as tests are added.
 "
 Class {
 	#name : 'MtMetricsCollectorTest',
@@ -108,7 +108,7 @@ MtMetricsCollectorTest >> testCollectPackagesIgnoresDuplicates [
 	self collector collectPackages: { package. package }.
 	self assert: self collector packageResults size equals: 1.
 	self assert: self collector allClassResults size equals: 4.
-	self assert: self collector allMethodResults size equals: 7
+	self assert: self collector allMethodResults size equals: 8
 ]
 
 { #category : 'tests' }
@@ -154,13 +154,13 @@ MtMetricsCollectorTest >> testExtendedClassSeparatesForeignExtensions [
 		           inPackageNamed: #'MeteorScope-Tests'.
 	self assert: (inTests at: #numberOfMethods) equals: 0.
 	self assert: (inTests at: #numberOfClassMethods) equals: 0.
-	self assert: (inTests at: #numberOfForeignExtensionMethods) equals: 1.
+	self assert: (inTests at: #numberOfForeignExtensionMethods) equals: 2.
 	self assert: (inTests at: #numberOfForeignExtensionClassMethods) equals: 1.
 	self assert: inTests children isEmpty.
 	inFixture := self
 		             classResultsNamed: #MtPackageMetricsFixtureExtensionTargetA
 		             inPackageNamed: #'MeteorScope-Tests-PackageFixture'.
-	self assert: inFixture children size equals: 2
+	self assert: inFixture children size equals: 3
 ]
 
 { #category : 'tests' }
@@ -177,6 +177,7 @@ MtMetricsCollectorTest >> testExtendedClassOwnsOnlyPackageMethods [
 	self
 		assertSubjectsOf: (self classResultsNamed: #MtPackageMetricsFixtureExtensionTargetA) children
 		areIdenticalTo: {
+				(MtPackageMetricsFixtureExtensionTargetA >> #argsExtension:b:c:d:).
 				(MtPackageMetricsFixtureExtensionTargetA >> #instanceSideExtension).
 				(MtPackageMetricsFixtureExtensionTargetA class >> #classSideExtension) }.
 	self
@@ -204,6 +205,7 @@ MtMetricsCollectorTest >> testResultsForExtendedClassInPackage [
 				 resultsForClass: MtPackageMetricsFixtureExtensionTargetA
 				 in: MtPackageMetricsFixtureA package) children
 		areIdenticalTo: {
+				(MtPackageMetricsFixtureExtensionTargetA >> #argsExtension:b:c:d:).
 				(MtPackageMetricsFixtureExtensionTargetA >> #instanceSideExtension).
 				(MtPackageMetricsFixtureExtensionTargetA class >> #classSideExtension) }.
 	self assert: (MtMetricsCollector new
@@ -235,7 +237,7 @@ MtMetricsCollectorTest >> testMethodLinesOfCodeSumToPackageLinesOfCode [
 	sum := self collector allMethodResults
 		       inject: 0
 		       into: [ :total :each | total + (each at: #linesOfCode) ].
-	self assert: sum equals: 16.
+	self assert: sum equals: 18.
 	self assert: sum equals: (self collector packageResults first at: #linesOfCode)
 ]
 
@@ -243,7 +245,7 @@ MtMetricsCollectorTest >> testMethodLinesOfCodeSumToPackageLinesOfCode [
 MtMetricsCollectorTest >> testMethodResults [
 	| methodResults |
 	methodResults := self collector allMethodResults.
-	self assert: methodResults size equals: 7.
+	self assert: methodResults size equals: 8.
 	self assert: (methodResults allSatisfy: [ :each | each type = #method ]).
 	self
 		assert: (methodResults collect: [ :each | each subject ]) asSet
@@ -310,11 +312,11 @@ MtMetricsCollectorTest >> testPackageResults [
 	self
 		assert: results resultDict
 		equals: (Dictionary newFrom: {
-					 (#linesOfCode -> 16).
+					 (#linesOfCode -> 18).
 					 (#numberOfClasses -> 4).
-					 (#numberOfMethods -> 7).
+					 (#numberOfMethods -> 8).
 					 (#numberOfExtendedClasses -> 2).
-					 (#numberOfExtensionMethods -> 3) }).
+					 (#numberOfExtensionMethods -> 4) }).
 	self assert: results children size equals: 4
 ]
 
