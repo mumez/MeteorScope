@@ -507,6 +507,15 @@ MtMeteorScoreReporterTest >> testSummaryOfEmptyScope [
 ]
 
 { #category : 'tests' }
+MtMeteorScoreReporterTest >> testTopPercentOfEmptyScope [
+	| reporter |
+	reporter := (MtMeteorScoreReporter on: (MtMeteorScorer packageNameMatches: 'NoSuchPackageForMeteorScopeTests*')) topPercent: 5.
+	self assert: reporter classScorers isEmpty.
+	self assert: reporter reportCsv lines size equals: 1.
+	self assert: ((STONJSON fromString: reporter reportJson) at: 'classes') isEmpty
+]
+
+{ #category : 'tests' }
 MtMeteorScoreReporterTest >> testTopPercent [
 	self
 		assert: (self namesOf: (self reporter topPercent: 10))

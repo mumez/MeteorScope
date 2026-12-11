@@ -138,7 +138,7 @@ MtMeteorScoreReporter >> classScorer: aClassScorer precedes: anotherClassScorer 
 	name := aClassScorer subject name.
 	anotherName := anotherClassScorer subject name.
 	name = anotherName ifFalse: [ ^ name < anotherName ].
-	^ aClassScorer package name <= anotherClassScorer package name
+	^ aClassScorer package name < anotherClassScorer package name
 ]
 
 { #category : 'accessing' }
@@ -149,7 +149,8 @@ MtMeteorScoreReporter >> classScorers [
 		  | threshold selected |
 		  threshold := self minScore.
 		  topPercent ifNotNil: [
-			  threshold := threshold max: (self class percentile: 100 - topPercent ofSorted: self sortedScores) ].
+			  (self class percentile: 100 - topPercent ofSorted: self sortedScores) ifNotNil: [ :percentile |
+				  threshold := threshold max: percentile ] ].
 		  selected := self sorted: (self targetClassScorers select: [ :each |
 				               | score |
 				               score := self scoreOf: each.
@@ -217,7 +218,7 @@ MtMeteorScoreReporter >> excludedClassScorers [
 	^ self inRequest: [
 		  self partition second sorted: [ :a :b |
 			  a subject name = b subject name
-				  ifTrue: [ a package name <= b package name ]
+				  ifTrue: [ a package name < b package name ]
 				  ifFalse: [ a subject name < b subject name ] ] ]
 ]
 
