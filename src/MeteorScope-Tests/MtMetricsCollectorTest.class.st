@@ -301,7 +301,7 @@ MtMetricsCollectorTest >> testPackageNameMatchesWildcard [
 	self collector: (MtMetricsCollector packageNameMatches: 'MeteorScope-Tests*').
 	self
 		assert: (self collector packageResults collect: [ :each | each subject name ]) asArray
-		equals: #( #'MeteorScope-Tests' #'MeteorScope-Tests-PackageFixture' )
+		equals: #( #'MeteorScope-Tests' #'MeteorScope-Tests-PackageFixture' #'MeteorScope-Tests-ReporterFixture' )
 ]
 
 { #category : 'tests' }
