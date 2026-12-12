@@ -1,5 +1,5 @@
 "
-I verify MtMeteorScope, the facade for the default meteor score workflow: its instance creation extensions from MeteorScope-Scorer (#packageNameMatches:, #packages:, #collector:), #scorer, and the report extensions from MeteorScope-Reporter (#reporter, #reportJson, #reportJsonTo:, #reportCsv, #reportCsvTo:), which use a new MtMeteorScoreReporter with the default filters on each send, so that settings changed through #scorer show in the next report. I also check that MeteorScope-Core defines the class but none of its methods.
+I verify MtMeteorScope, the facade for the default meteor score workflow: its instance creation extensions from MeteorScope-Scorer (#packageNameMatches:, #packages:, #on:), #scorer and #scorer:, and the report extensions from MeteorScope-Reporter (#reporter, #reportJson, #reportJsonTo:, #reportCsv, #reportCsvTo:), which use one MtMeteorScoreReporter with the default filters, kept until #scorer: replaces the scorer; settings changed through #scorer still show in the next report. I also check that MeteorScope-Core defines the class but none of its methods.
 
 I score the MeteorScope-Tests-ReporterFixture package (see MtMeteorScoreReporterTest): with the default filters (minScore 10) it lists MtMeteorScoreReporterFixtureAlpha (21), Bravo (12), Charlie (12) and Delta (10).
 "
@@ -21,13 +21,12 @@ MtMeteorScopeTest >> scope [
 ]
 
 { #category : 'tests' }
-MtMeteorScopeTest >> testCollector [
-	| collector scope |
-	collector := MtMetricsCollector new
-		             collectPackages: { self fixturePackage };
-		             yourself.
-	scope := MtMeteorScope collector: collector.
-	self assert: scope scorer collector identicalTo: collector
+MtMeteorScopeTest >> testOn [
+	| scorer scope |
+	scorer := MtMeteorScorer packages: { self fixturePackage }.
+	scope := MtMeteorScope on: scorer.
+	self assert: scope scorer identicalTo: scorer.
+	self assert: scope reporter scorer identicalTo: scorer
 ]
 
 { #category : 'tests' }
@@ -100,18 +99,7 @@ MtMeteorScopeTest >> testReportJsonTo [
 ]
 
 { #category : 'tests' }
-MtMeteorScopeTest >> testReporterWithoutScorerSignalsAnError [
-	| messageText |
-	messageText := [
-	               MtMeteorScope new reportJson.
-	               nil ]
-		               on: Error
-		               do: [ :error | error messageText ].
-	self assert: (messageText includesSubstring: 'no scorer')
-]
-
-{ #category : 'tests' }
-MtMeteorScopeTest >> testReporterIsFreshWithDefaults [
+MtMeteorScopeTest >> testReporterIsKeptWithDefaults [
 	| scope reporter |
 	scope := self scope.
 	reporter := scope reporter.
@@ -120,7 +108,22 @@ MtMeteorScopeTest >> testReporterIsFreshWithDefaults [
 	self assert: reporter minScore equals: 10.
 	self assert: reporter worstCount isNil.
 	self assert: reporter topPercent isNil.
-	self deny: scope reporter identicalTo: reporter
+	self assert: scope reporter identicalTo: reporter.
+	(scope reporter worst: 3) minScore: 0.
+	self assert: scope reporter worstCount isNil.
+	self assert: scope reporter minScore equals: 10
+]
+
+{ #category : 'tests' }
+MtMeteorScopeTest >> testScorerResetsReporter [
+	| scope reporter scorer |
+	scope := self scope.
+	reporter := scope reporter.
+	scorer := MtMeteorScorer packages: { self fixturePackage }.
+	scope scorer: scorer.
+	self assert: scope scorer identicalTo: scorer.
+	self deny: scope reporter identicalTo: reporter.
+	self assert: scope reporter scorer identicalTo: scorer
 ]
 
 { #category : 'tests' }

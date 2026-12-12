@@ -17,9 +17,8 @@ Collaborators:
 
 Public API and Key Messages:
 - MtMeteorScoreReporter class >> on: aMeteorScorer - a reporter with the default filters (minScore 10, no worst, no topPercent)
-- MtMeteorScoreReporter class >> percentile: aNumber ofSorted: anAscendingSequence - the percentile used by #summary and #topPercent: (0 <= aNumber <= 100, otherwise an Error)
 - #minScore: aNumber, #worst: anInteger, #worst, #topPercent: aNumber - filtered copies; invalid arguments signal an Error
-- #minScore, #worstCount, #topPercent, #scorer - the settings (#worstCount and #topPercent are nil when not set)
+- #minScore, #worstCount, #topPercent, #scorer - the settings; #scorer: sets the scorer (#worstCount and #topPercent are nil when not set)
 - #classScorers - the filtered and sorted MtMeteorClassScorers
 - #excludedClassScorers - the excluded class scorers, sorted by class name then package name
 - #scoreOf: aClassScorer, #breakdownOf: aClassScorer - computed from the current rules (once per request inside a request)
@@ -62,12 +61,12 @@ Class {
 	#package : 'MeteorScope-Reporter'
 }
 
-{ #category : 'constants' }
+{ #category : 'defaults' }
 MtMeteorScoreReporter class >> defaultMinScore [
 	^ 10
 ]
 
-{ #category : 'constants' }
+{ #category : 'defaults' }
 MtMeteorScoreReporter class >> defaultWorstCount [
 	^ 20
 ]
@@ -75,20 +74,8 @@ MtMeteorScoreReporter class >> defaultWorstCount [
 { #category : 'instance creation' }
 MtMeteorScoreReporter class >> on: aMeteorScorer [
 	^ self new
-		  setScorer: aMeteorScorer;
+		  scorer: aMeteorScorer;
 		  yourself
-]
-
-{ #category : 'actions' }
-MtMeteorScoreReporter class >> percentile: aNumber ofSorted: anAscendingSequence [
-	"simulate.py's method, not the textbook nearest rank: the element at 0-based index floor(p * n / 100), clamped to n - 1. Answer nil for an empty sequence."
-
-	| n |
-	(aNumber isNumber and: [ aNumber between: 0 and: 100 ]) ifFalse: [
-		^ self error: 'percentile must be a number from 0 to 100' ].
-	n := anAscendingSequence size.
-	n = 0 ifTrue: [ ^ nil ].
-	^ anAscendingSequence at: ((aNumber * n / 100) floor min: n - 1) + 1
 ]
 
 { #category : 'converting' }
@@ -149,7 +136,7 @@ MtMeteorScoreReporter >> classScorers [
 		  | threshold selected |
 		  threshold := self minScore.
 		  topPercent ifNotNil: [
-			  (self class percentile: 100 - topPercent ofSorted: self sortedScores) ifNotNil: [ :percentile |
+			  (self percentile: 100 - topPercent ofSorted: self sortedScores) ifNotNil: [ :percentile |
 				  threshold := threshold max: percentile ] ].
 		  selected := self sorted: (self targetClassScorers select: [ :each |
 				               | score |
@@ -252,6 +239,12 @@ MtMeteorScoreReporter >> filtersDictionary [
 		  yourself
 ]
 
+{ #category : 'initialization' }
+MtMeteorScoreReporter >> initialize [
+	super initialize.
+	minScore := self class defaultMinScore
+]
+
 { #category : 'private' }
 MtMeteorScoreReporter >> inRequest: aBlock [
 	"Evaluate aBlock caching the breakdowns and the exclusions, unless already inside a request; forget them afterwards, so that the next request sees the current rules."
@@ -288,6 +281,18 @@ MtMeteorScoreReporter >> partition [
 		           with: (groups at: true ifAbsent: [ #(  ) ]) asArray ].
 	breakdowns ifNil: [ ^ compute value ].
 	^ partition ifNil: [ partition := compute value ]
+]
+
+{ #category : 'private' }
+MtMeteorScoreReporter >> percentile: aNumber ofSorted: anAscendingSequence [
+	"simulate.py's method, not the textbook nearest rank: the element at 0-based index floor(p * n / 100), clamped to n - 1. Answer nil for an empty sequence."
+
+	| n |
+	(aNumber isNumber and: [ aNumber between: 0 and: 100 ]) ifFalse: [
+		^ self error: 'percentile must be a number from 0 to 100' ].
+	n := anAscendingSequence size.
+	n = 0 ifTrue: [ ^ nil ].
+	^ anAscendingSequence at: ((aNumber * n / 100) floor min: n - 1) + 1
 ]
 
 { #category : 'private' }
@@ -375,16 +380,16 @@ MtMeteorScoreReporter >> scorer [
 	^ scorer
 ]
 
+{ #category : 'accessing' }
+MtMeteorScoreReporter >> scorer: aMeteorScorer [
+	scorer := aMeteorScorer
+]
+
 { #category : 'private' }
 MtMeteorScoreReporter >> setMinScore: aNumber [
 	minScore := aNumber
 ]
 
-{ #category : 'initialization' }
-MtMeteorScoreReporter >> setScorer: aMeteorScorer [
-	scorer := aMeteorScorer.
-	minScore := self class defaultMinScore
-]
 
 { #category : 'private' }
 MtMeteorScoreReporter >> setTopPercent: aNumber [
@@ -418,7 +423,7 @@ MtMeteorScoreReporter >> summary [
 			  at: 'classCount' put: scores size;
 			  at: 'zeroScoreRatio' put: (self zeroScoreRatioOf: scores).
 		  #( 50 90 95 99 ) do: [ :each |
-			  summary at: 'p' , each printString put: (self round: (self class percentile: each ofSorted: scores)) ].
+			  summary at: 'p' , each printString put: (self round: (self percentile: each ofSorted: scores)) ].
 		  summary
 			  at: 'max' put: (self round: (scores ifNotEmpty: [ scores last ] ifEmpty: [ nil ]));
 			  at: 'minScoreCount' put: (scores count: [ :each | each >= self minScore ]);

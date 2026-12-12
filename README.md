@@ -209,9 +209,9 @@ An excluded method is left out of method-level scoring only; it still counts tow
 (MtMeteorScope packageNameMatches: 'Seaside-*') reportJson.        "default filters: minScore 10"
 (MtMeteorScope packageNameMatches: 'Soil*') reportCsvTo: 'soil-meteor.csv'.
 
-scope := MtMeteorScope packages: { aPackage }.   "or collector: aCollector"
+scope := MtMeteorScope packages: { aPackage }.   "or on: aMeteorScorer"
 scope scorer excludesExtensions: true.            "the facade is for the defaults; configure through scope scorer"
-reporter := scope reporter.                        "a new MtMeteorScoreReporter on scope scorer"
+reporter := scope reporter.                        "an MtMeteorScoreReporter on scope scorer, created once and kept"
 "or: reporter := MtMeteorScoreReporter on: (MtMeteorScorer packageNameMatches: 'Soil*')"
 (reporter worst: 20) reportJson.
 reporter worst reportJsonTo: '/tmp/worst.json'.   "String path or FileReference; UTF-8, overwrites"

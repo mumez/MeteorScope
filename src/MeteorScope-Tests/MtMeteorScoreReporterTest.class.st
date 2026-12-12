@@ -299,19 +299,20 @@ MtMeteorScoreReporterTest >> testPackageNameBreaksTiesOfTheSameClass [
 
 { #category : 'tests' }
 MtMeteorScoreReporterTest >> testPercentileFollowsSimulatePy [
-	| oneToHundred scores |
+	| reporter oneToHundred scores |
+	reporter := MtMeteorScoreReporter new.
 	oneToHundred := (1 to: 100) asArray.
-	self assert: (MtMeteorScoreReporter percentile: 50 ofSorted: oneToHundred) equals: 51.
-	self assert: (MtMeteorScoreReporter percentile: 99 ofSorted: oneToHundred) equals: 100.
-	self assert: (MtMeteorScoreReporter percentile: 0 ofSorted: oneToHundred) equals: 1.
-	self assert: (MtMeteorScoreReporter percentile: 100 ofSorted: oneToHundred) equals: 100.
+	self assert: (reporter percentile: 50 ofSorted: oneToHundred) equals: 51.
+	self assert: (reporter percentile: 99 ofSorted: oneToHundred) equals: 100.
+	self assert: (reporter percentile: 0 ofSorted: oneToHundred) equals: 1.
+	self assert: (reporter percentile: 100 ofSorted: oneToHundred) equals: 100.
 	scores := #( 0 0 0 1 3 4 9 9.5 10 12 12 21 ).
-	self assert: (MtMeteorScoreReporter percentile: 50 ofSorted: scores) equals: 9.
-	self assert: (MtMeteorScoreReporter percentile: 90 ofSorted: scores) equals: 12.
-	self assert: (MtMeteorScoreReporter percentile: 95 ofSorted: scores) equals: 21.
-	self assert: (MtMeteorScoreReporter percentile: 50 ofSorted: #(  )) isNil.
-	self should: [ MtMeteorScoreReporter percentile: -1 ofSorted: oneToHundred ] raise: Error.
-	self should: [ MtMeteorScoreReporter percentile: 101 ofSorted: oneToHundred ] raise: Error
+	self assert: (reporter percentile: 50 ofSorted: scores) equals: 9.
+	self assert: (reporter percentile: 90 ofSorted: scores) equals: 12.
+	self assert: (reporter percentile: 95 ofSorted: scores) equals: 21.
+	self assert: (reporter percentile: 50 ofSorted: #(  )) isNil.
+	self should: [ reporter percentile: -1 ofSorted: oneToHundred ] raise: Error.
+	self should: [ reporter percentile: 101 ofSorted: oneToHundred ] raise: Error
 ]
 
 { #category : 'tests' }

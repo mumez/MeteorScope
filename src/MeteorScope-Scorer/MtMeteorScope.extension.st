@@ -1,24 +1,20 @@
 Extension { #name : 'MtMeteorScope' }
 
 { #category : '*MeteorScope-Scorer' }
-MtMeteorScope class >> collector: aCollector [
+MtMeteorScope class >> on: aMeteorScorer [
 	^ self new
-		  setScorer: (MtMeteorScorer collector: aCollector);
+		  scorer: aMeteorScorer;
 		  yourself
 ]
 
 { #category : '*MeteorScope-Scorer' }
 MtMeteorScope class >> packageNameMatches: aPattern [
-	^ self new
-		  setScorer: (MtMeteorScorer packageNameMatches: aPattern);
-		  yourself
+	^ self on: (MtMeteorScorer packageNameMatches: aPattern)
 ]
 
 { #category : '*MeteorScope-Scorer' }
 MtMeteorScope class >> packages: aCollectionOfPackages [
-	^ self new
-		  setScorer: (MtMeteorScorer packages: aCollectionOfPackages);
-		  yourself
+	^ self on: (MtMeteorScorer packages: aCollectionOfPackages)
 ]
 
 { #category : '*MeteorScope-Scorer' }
@@ -27,6 +23,9 @@ MtMeteorScope >> scorer [
 ]
 
 { #category : '*MeteorScope-Scorer' }
-MtMeteorScope >> setScorer: aMeteorScorer [
-	scorer := aMeteorScorer
+MtMeteorScope >> scorer: aMeteorScorer [
+	"Forget the reporter (an instance variable used by MeteorScope-Reporter), which reports the previous scorer."
+
+	scorer := aMeteorScorer.
+	reporter := nil
 ]
