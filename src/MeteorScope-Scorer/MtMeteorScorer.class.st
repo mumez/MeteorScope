@@ -61,7 +61,7 @@ Class {
 	#package : 'MeteorScope-Scorer'
 }
 
-{ #category : 'constants' }
+{ #category : 'defaults' }
 MtMeteorScorer class >> defaultRules [
 	"Thresholds (low middle high: a value at or above a threshold earns that risk grade) decided from a survey of Pharo 14.0 build 792 (the Pharo image plus Soil, Seaside and Toplo, measured 2026-12-03); see docs/internal-memo/meteor-score-survey-results.md. Every weight starts at 1.0."
 

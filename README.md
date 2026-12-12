@@ -19,17 +19,19 @@ Metacello new
 	load: 'all'.
 ```
 
-Or import the packages directly into the image (e.g. via the `smalltalk-interop` MCP server's `import_package`, pointing at `src/`): `BaselineOfMeteorScope`, `MeteorScope-Core`, `MeteorScope-Scorer`, `MeteorScope-Tests`, then `MeteorScope-Tests-PackageFixture`.
+Or import the packages directly into the image (e.g. via the `smalltalk-interop` MCP server's `import_package`, pointing at `src/`): `BaselineOfMeteorScope`, `MeteorScope-Core`, `MeteorScope-Scorer`, `MeteorScope-Reporter`, `MeteorScope-Tests`, `MeteorScope-Tests-PackageFixture`, then `MeteorScope-Tests-ReporterFixture`.
 
 ## Package structure
 
 | Package | Role |
 |---|---|
-| `BaselineOfMeteorScope` | Metacello baseline; defines the `Core`, `Scorer`, `Tests`, `all`, and `default` (= `Core` + `Scorer`) groups |
-| `MeteorScope-Core` | The metrics implementation |
+| `BaselineOfMeteorScope` | Metacello baseline; defines the `Core`, `Scorer`, `Reporter`, `Tests`, `all`, and `default` (= `Core` + `Scorer` + `Reporter`) groups |
+| `MeteorScope-Core` | The metrics implementation, plus the `MtMeteorScope` facade class (its methods are extensions from `MeteorScope-Scorer` and `MeteorScope-Reporter`) |
 | `MeteorScope-Scorer` | The meteor score (`MtMeteorScorer`, `MtMeteorClassScorer`, the exclusion policy, the rules and score entries), built on `MtMetricsCollector` |
+| `MeteorScope-Reporter` | The meteor score report (`MtMeteorScoreReporter`: ordering, filters, summary, JSON / CSV) and the report methods of `MtMeteorScope` |
 | `MeteorScope-Tests` | SUnit tests and fixtures |
 | `MeteorScope-Tests-PackageFixture` | Fixture package measured by `MtPackageMetricsTest` and `MtMetricsCollectorTest` |
+| `MeteorScope-Tests-ReporterFixture` | Fixture package scored by `MtMeteorScoreReporterTest` and `MtMeteorScopeTest` |
 
 ## Metrics
 
@@ -198,6 +200,43 @@ scorer exclusion: exclusion.           "use it for every class scorer; scorer ff
 ```
 
 An excluded method is left out of method-level scoring only; it still counts toward its class's `numberOfMethods` / `numberOfClassMethods`. An excluded class is left out of scoring as a whole. A third class-level reason, `#extension`, applies to a class the package only extends (the class belongs to another package), but only when `excludesExtensions` is true; by default the extension part is scored with the method rules (see Meteor score). Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
+
+### MtMeteorScoreReporter and MtMeteorScope
+
+`MtMeteorScoreReporter` turns the class scorers of an `MtMeteorScorer` into a report: the classes worth refactoring first, sorted and ranked, with a summary of the score distribution, as a Dictionary, JSON or CSV. `MtMeteorScope` is a facade for the default workflow, meant to be called with `eval` from agent skills and hooks:
+
+```smalltalk
+(MtMeteorScope packageNameMatches: 'Seaside-*') reportJson.        "default filters: minScore 10"
+(MtMeteorScope packageNameMatches: 'Soil*') reportCsvTo: 'soil-meteor.csv'.
+
+scope := MtMeteorScope packages: { aPackage }.   "or on: aMeteorScorer"
+scope scorer excludesExtensions: true.            "the facade is for the defaults; configure through scope scorer"
+reporter := scope reporter.                        "an MtMeteorScoreReporter on scope scorer, created once and kept"
+"or: reporter := MtMeteorScoreReporter on: (MtMeteorScorer packageNameMatches: 'Soil*')"
+(reporter worst: 20) reportJson.
+reporter worst reportJsonTo: '/tmp/worst.json'.   "String path or FileReference; UTF-8, overwrites"
+(reporter topPercent: 5) reportCsv.
+(reporter minScore: 0) classScorers.               "every class scoring above 0, sorted"
+reporter summary.                                  "classCount, zeroScoreRatio, p50..p99, max, minScoreCount, excluded..."
+reporter asDictionary.
+```
+
+Filters (each answers a new reporter, so they chain; they combine with AND whatever order they are sent in):
+
+- `minScore: n`: list scores >= n. Always on, 10 by default; `minScore: 0` turns it off.
+- `worst: n`: at most the first n classes. `worst` alone is `worst: 20`.
+- `topPercent: p`: scores at or above P(100 - p) of the whole population. Ties are all kept, so the list can be longer than p%.
+- A class scoring 0 is never listed, whatever the filters.
+
+Classes are sorted by score descending, then class name, then package name; `rank` is the 1-based position. A class a package extends is listed as its extension part (`isExtension` true), so a class can appear once per package. Excluded classes (traits, FFI type classes, `#extension` when extensions are excluded) are not listed; they go to `excluded` with their reasons.
+
+The summary covers every class result that is not excluded (zero scores included), whatever the filters: `classCount`, `zeroScoreRatio`, `p50`, `p90`, `p95`, `p99`, `max`, `minScoreCount` (scores >= minScore), `excludedCount` and `excludedByReason`. Percentiles follow the survey script `simulate.py`: over the n scores sorted ascending, P(p) is the element at 0-based index floor(p * n / 100), clamped to n - 1 (not the textbook nearest rank: on 1..100, P50 is 51). With no classes, the ratio, the percentiles and `max` are `null`.
+
+JSON (`reportJson` = `STONJSON toStringPretty: reporter asDictionary`) has the keys `target` (`packages`), `filters` (`minScore`, `worst`, `topPercent`), `rules` (`name`, `unit`, `thresholds`, `weight`), `summary`, `classes` (`rank`, `class`, `package`, `isExtension`, `score`, `breakdown`: rule name -> the entry's `asDictionary`, only the items with points > 0) and `excluded` (`class`, `package`, `reasons`). Symbols are written as strings.
+
+CSV (`reportCsv`) has a header line, then one line per listed class: `rank,class,package,isExtension,score` followed by the points of each of the scorer's rules in the `MtMeteorScorer defaultRules` order (rules that are not default rules come last, in the scorer's order), `0.0` when the rule did not penalize the class. Fields are comma-separated and quoted as in RFC 4180, lines end with LF, booleans are `true` / `false`.
+
+Scores, points, percentiles and `max` are rounded to one decimal in the output; filtering and statistics use the raw scores.
 
 ### MtMetricsCollector
 
