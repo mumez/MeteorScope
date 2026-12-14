@@ -1,8 +1,8 @@
 # MeteorScope
 
-Code metrics for Pharo, and a **meteor score** that points at the classes worth refactoring first.
+AI-ready Pharo code metrics tool for detecting refactoring points.
 
-MeteorScope measures packages, classes and methods (size, structure, style), then grades each class with a penalty score: 0 when nothing stands out, growing with too many methods or variables, long or deeply nested methods, too many arguments, and so on. The score is a class-level total on purpose: a class is the natural starting point of a refactoring, and a total keeps a split that only moves the problem elsewhere from looking like an improvement. The report lists the worst classes with the items that cost them points, as JSON or CSV, so that people and coding agents can plan refactorings from it.
+MeteorScope combines package, class and method metrics into one penalty score per class, the **Meteor Score**: 0 when nothing stands out, higher the more problems pile up. Classes with the highest scores are where to start refactoring, for people and coding agents alike.
 
 ## Features
 
