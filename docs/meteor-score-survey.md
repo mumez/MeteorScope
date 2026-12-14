@@ -27,7 +27,8 @@ Two common ways of deriving thresholds were rejected:
 Thresholds are therefore percentiles with manual adjustment. Which population the percentiles are taken over depends on the metric:
 
 - **Class metrics**: all classes.
-- **Method metrics that are 0 for most methods** (arguments, temporaries, nesting, `ifTrue:ifFalse:`, inherited variables): non-zero values only. Over all methods, P80 to P97 collapse to 0 to 3 and do not separate anything.
+- **Method metrics that are 0 for most methods** (temporaries, nesting, `ifTrue:ifFalse:`, inherited variables): non-zero values only. Over all methods, P80 to P97 collapse to 0 to 3 and do not separate anything.
+- **`numberOfArguments`**: all methods. About half of the methods take arguments, and its P99 is 4 over all methods and over non-zero values alike.
 - **`linesOfCode`**: LOC-weighted percentiles, i.e. the share of all code lines that sit in methods of at most that length. Short accessors are by far the most common methods, so unweighted percentiles describe them rather than the code a reader actually spends time in.
 
 ## Distributions
