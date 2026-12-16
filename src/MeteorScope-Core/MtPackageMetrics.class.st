@@ -12,7 +12,7 @@ Responsibility:
 Collaborators:
 - Package: the subject being measured, supplying #definedOrExtendedClasses, #extendedClasses, #extensionMethods, and #methods
 - CompiledMethod: supplies #linesOfCode for each method
-- MtMetricsResults: created with our #resultsType (#package) as its type
+- MtMetricsResults: created with our #resultsType (#package) and #subject
 
 Public API and Key Messages:
 - MtPackageMetrics class >> on: aPackage - creates a metrics instance for aPackage
@@ -21,6 +21,7 @@ Public API and Key Messages:
 - #numberOfMethods - number of methods (instance side and class side) the package owns, extension methods included; methods other packages add to its classes are not counted
 - #numberOfExtendedClasses - number of classes from other packages that the package extends; a class extended on both sides counts once
 - #numberOfExtensionMethods - number of extension methods (instance side and class side)
+- #subject - the measured Package
 - #collectAll - an MtMetricsResults (type #package) holding {metric selector -> value} for every metric above
 
 Example:
@@ -82,6 +83,11 @@ MtPackageMetrics >> numberOfExtensionMethods [
 { #category : 'accessing' }
 MtPackageMetrics >> targetPackage [
 	^ targetPackage
+]
+
+{ #category : 'accessing' }
+MtPackageMetrics >> subject [
+	^ self targetPackage
 ]
 
 { #category : 'private' }

@@ -100,3 +100,21 @@ MtMethodMetricsTest >> testCollectAllOnClassSideMethod [
 		assert: (results at: #inheritedVariables)
 		equals: (Dictionary newFrom: { (#classVarA -> 2). (#classVarB -> 1) })
 ]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testCollectAllSetsSubject [
+	| method results |
+	method := MtLinesOfCodeFixture >> #fourLineMethod:.
+	results := (MtMethodMetrics on: method) collectAll.
+	self assert: results subject identicalTo: method.
+	self assert: results children isEmpty
+]
+
+{ #category : 'tests' }
+MtMethodMetricsTest >> testCollectAllOnClassSideMethodSetsSubject [
+	| method results |
+	method := MtClassMetricsFixtureWithClassSideVariables class >> #x.
+	results := (MtMethodMetrics on: method) collectAll.
+	self assert: results subject identicalTo: method.
+	self assert: results children isEmpty
+]
