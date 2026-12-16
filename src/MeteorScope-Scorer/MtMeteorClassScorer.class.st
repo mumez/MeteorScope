@@ -6,7 +6,7 @@ Responsibility:
 - Grade class rules on the class result's values; shared pools are not graded on rules that exempt them (classSideState). Class rules are not applied to an extension part, because the class result's values describe the whole class
 - Grade method rules on the target methods' results: the item earns the points of the worst method, overflow included, plus 0.5 for each other method graded middle or high risk, capped at 9. One method may be penalized by several items
 - Choose the target methods (#targetMethods): the children of my class result (the methods my package owns on the class, trait-provided methods excluded; for an extension, the extension methods my package adds, never those of other packages), minus those my exclusion policy rejects (literal-only, no statements, primitive, FFI call)
-- Leave out whole class results that are not scored (#isExcludedFromScore, #exclusionReasons), as my exclusion policy reports for the class within my package: traits and FFI type classes (also when only extended), and extensions (#extension) when the policy excludes them
+- Leave out whole class results that are not scored (#isExcludedFromScore, #exclusionReasons), as my exclusion policy reports for the class within my package: traits and FFI type classes (also when only extended), test-related classes (#testRelated, also a test package's extensions) when the policy excludes them (the default), and extensions (#extension) when the policy excludes them
 
 Collaborators:
 - MtMetricsResults: my class result and its method children supply every value I grade
@@ -20,7 +20,7 @@ Public API and Key Messages:
 - #score - the sum of the points of all entries in #breakdown; 0 for an excluded class result
 - #breakdown - a Dictionary {item name -> entry} holding only the penalized items; empty for an excluded class result. Each entry is an MtMeteorClassScoreEntry or an MtMeteorMethodScoreEntry with #unit, #value, #riskGrade (#low, #middle or #high), #points (weighted, overflow and spread included) and #weight; method entries also have #worstSelector, #worstSide (#instance or #class) and #otherMiddleOrHighRiskMethodsCount. Among equally bad methods the worst is the first in #targetMethods order
 - #targetMethods - the scored CompiledMethods in the order of my class result's children (instance side first, each side sorted by selector); empty for an excluded class result
-- #exclusionReasons - my exclusion policy's #exclusionReasonsOfClass:in: for the class within my package: #(#trait) or #(#ffiType), followed by #extension when the policy excludes extensions and my package only extends the class; empty when the class result is scored
+- #exclusionReasons - my exclusion policy's #exclusionReasonsOfClass:in: for the class within my package: #(#trait) or #(#ffiType), then #testRelated when the policy excludes test-related classes and the class is test related within my package (#isTestRelated:in:), then #extension when the policy excludes extensions and my package only extends the class; empty when the class result is scored
 - #isExtension - true if my package only extends the class; then only the method rules grade the extension part
 - #isExcludedFromScore - true if my exclusion policy excludes the class within my package (#isExcludedClass:in:), i.e. #exclusionReasons is not empty
 - #subject - the scored Class (always the instance side)

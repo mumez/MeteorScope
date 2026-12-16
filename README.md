@@ -8,7 +8,7 @@ MeteorScope combines package, class and method metrics into one penalty score pe
 
 - **Metrics** for packages, classes (instance and class side) and methods: lines of code, numbers of methods, variables and arguments, nesting depth, `ifTrue:ifFalse:` count, inheritance depth within the project, inherited variable access, and more. See [docs/metrics.md](docs/metrics.md).
 - **Meteor score** per class: ten graded items with thresholds calibrated on Pharo and several external projects ([docs/meteor-score-survey.md](docs/meteor-score-survey.md)), with a per-item breakdown that names the worst method.
-- **Exclusion policy**: traits, FFI type classes, and literal-only, empty, primitive and FFI-call methods are not penalized; classes a package only extends are scored on the methods it adds.
+- **Exclusion policy**: traits, FFI type classes, test-related classes (TestCase / TestSuite / TestResource subclasses and the classes of test packages such as `*-Tests`), and literal-only, empty, primitive and FFI-call methods are not penalized; classes a package only extends are scored on the methods it adds.
 - **Reports**: ranked lists filtered by minimum score, worst N and top percent, a summary of the score distribution, as a Dictionary, JSON or CSV.
 - **One-line facade**, `MtMeteorScope`, meant to be called with `eval` from agent skills and hooks.
 
@@ -90,7 +90,7 @@ meteor score.                                            "sum of the item points
 meteor breakdown.                                        "{item name -> score entry} for the penalized items only"
 (meteor breakdown at: #linesOfCode) worstSelector.       "the longest method"
 (meteor breakdown at: #linesOfCode) asDictionary.
-meteor exclusionReasons.                                 "e.g. #(#trait) or #()"
+meteor exclusionReasons.                                 "e.g. #(#trait), #(#testRelated) or #()"
 ```
 
 `scope scorer` (or `MtMeteorScorer packageNameMatches:` / `packages:`) answers the scorer itself; `classScorers` holds one class scorer per class result, excluded ones included. See [docs/meteor-score.md](docs/meteor-score.md) for the items, how points are computed, and how extensions and exclusions are handled.
@@ -128,7 +128,8 @@ scope scorer rules: MtMeteorScorer defaultRules ,
 	{ MtMeteorScorer methodRule: #linesOfCode selectors: #(#linesOfCode) thresholds: #(30 40 80) }.
 
 "Exclusion policy"
-scope scorer excludesExtensions: true.        "leave out classes a package only extends (scored by default)"
+scope scorer shouldExcludeExtensions: true.   "leave out classes a package only extends (scored by default)"
+scope scorer shouldExcludeTestRelatedClasses: false.   "score test classes and test packages too (excluded by default)"
 scope scorer ffiTypeRoots: { ExternalStructure. FFIEnumeration }.   "roots of the FFI type classes to exclude"
 scope scorer exclusion: MtMeteorScoreExclusion new.                 "or replace the whole policy"
 
@@ -139,7 +140,8 @@ scope scorer exclusion: MtMeteorScoreExclusion new.                 "or replace 
 | Setting | Default |
 |---|---|
 | Item thresholds and weights | `MtMeteorScorer defaultRules`: ten items, all with weight 1.0 ([table](docs/meteor-score.md#items-thresholds-and-points), [rationale](docs/meteor-score-survey.md)) |
-| `excludesExtensions:` | `false`: the methods a package adds to another package's class are scored |
+| `shouldExcludeExtensions:` | `false`: the methods a package adds to another package's class are scored |
+| `shouldExcludeTestRelatedClasses:` | `true`: TestCase / TestSuite / TestResource subclasses, the classes of packages named `*-Tests*`, `*-Test`, `*Test-*` or `*Tests`, and the extensions such packages add are excluded as `#testRelated` |
 | `ffiTypeRoots:` | `ExternalStructure` and `FFIEnumeration` |
 | Reporter `minScore:` | 10 (always on; `minScore: 0` turns it off) |
 | Reporter `worst:` / `topPercent:` | off (`worst` alone is `worst: 20`) |
