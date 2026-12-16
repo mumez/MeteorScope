@@ -4,7 +4,7 @@ I am the exclusion policy of the meteor score: I decide which classes and method
 Responsibility:
 - Tell why a class is left out of scoring as a whole (#exclusionReasonsOfClass:): #trait for a trait, #ffiType for an FFI type class (a class inheriting from one of #ffiTypeRoots; the roots themselves are not FFI types)
 - Tell why a class collected within a package is left out as a whole (#exclusionReasonsOfClass:in:): the reasons above, followed by #testRelated when I exclude test-related classes (#shouldExcludeTestRelatedClasses, true by default) and the class is test related within the package (#isTestRelated:in:), then #extension when I exclude extensions (#shouldExcludeExtensions, false by default) and the package only extends the class (#isExtension:in:). By default the extension part is scored with the method rules, and my method rules apply to extension methods too
-- Tell whether a class is test related within a package (#isTestRelated:in:): a subclass of TestCase, TestSuite or TestResource (the roots themselves are not), a class whose own package name matches one of #testPackageNamePatterns, or a class collected within a package whose name matches them (so a test package's extensions are test related too). Names are matched case-sensitively and package tags are not looked at; a non-test class in a package named like a test package is a tolerated false positive
+- Tell whether a class is test related within a package (#isTestRelated:in:): a subclass of TestCase, TestSuite or TestResource (the roots themselves are not), a class whose own package name matches one of #testPackageNameRegexes, or a class collected within a package whose name matches them (so a test package's extensions are test related too). Names are matched case-sensitively and package tags are not looked at; a non-test class in a package named like a test package is a tolerated false positive
 - Tell whether a class is a SharedPool subclass (#isSharedPool:), whose class-side state is exempt while the class itself is still scored
 - Tell why a method is left out of scoring (#exclusionReasonsOfMethod:): literal-only methods, methods without statements, primitive methods (even with fallback code) and FFI call methods
 - Keep the FFI type roots, configurable so that tests and images without FFI work
@@ -27,8 +27,8 @@ Public API and Key Messages:
 - #shouldExcludeTestRelatedClasses / #shouldExcludeTestRelatedClasses: aBoolean - whether test-related classes are excluded as a whole (default true)
 - #isTestRelated: aClass in: aPackage - true if aClass (a metaclass is replaced by its instance side) is a test class (#isTestClass:), its package name is a test package name, or aPackage's name is a test package name (#isTestPackageName:); independent of #shouldExcludeTestRelatedClasses
 - #isTestClass: aClass - true if aClass inherits from TestCase, TestSuite or TestResource
-- #isTestPackageName: aString - true if aString matches any of #testPackageNamePatterns case-sensitively
-- #testRootNames - #(#TestCase #TestSuite #TestResource); #testPackageNamePatterns - #('*-Tests*' '*-Test' '*Test-*' '*Tests')
+- #isTestPackageName: aString - true if aString as a whole matches any of #testPackageNameRegexes (#matchesRegex:, case-sensitive)
+- #testRootNames - #(#TestCase #TestSuite #TestResource); #testPackageNameRegexes - #('.*-Tests.*' '.*-Test' '.*Test-.*' '.*Tests'), i.e. the glob patterns '*-Tests*' '*-Test' '*Test-*' '*Tests'
 - #exclusionReasonsOfMethod: aCompiledMethod - the matching rules as symbols, in the order #literalOnly, #noStatements, #primitive, #ffiCall (empty when none applies)
 - #isExcludedMethod: aCompiledMethod - true if #exclusionReasonsOfMethod: answers any reason
 - #isSharedPool: aClass - true if aClass inherits from SharedPool
@@ -202,25 +202,6 @@ MtMeteorScoreExclusion >> methodExclusionRules [
 		  (#ffiCall -> #isFFICall:) }
 ]
 
-{ #category : 'private' }
-MtMeteorScoreExclusion >> pattern: aPattern matches: aString [
-	"True if aString matches aPattern, in which * stands for any (possibly empty) run of characters, case-sensitively (String>>#match: ignores case)."
-
-	| parts index |
-	parts := aPattern splitOn: $*.
-	parts size = 1 ifTrue: [ ^ aPattern = aString ].
-	(aString beginsWith: parts first) ifFalse: [ ^ false ].
-	(aString endsWith: parts last) ifFalse: [ ^ false ].
-	aString size < (parts first size + parts last size) ifTrue: [ ^ false ].
-	index := parts first size + 1.
-	parts allButFirst allButLast do: [ :each |
-		each ifNotEmpty: [
-			index := aString findString: each startingAt: index caseSensitive: true.
-			index = 0 ifTrue: [ ^ false ].
-			index := index + each size ] ].
-	^ index - 1 <= (aString size - parts last size)
-]
-
 { #category : 'accessing' }
 MtMeteorScoreExclusion >> shouldExcludeExtensions [
 	"True if the extension part of a class, scored within a package that only extends it, is left out as a whole."
@@ -246,10 +227,10 @@ MtMeteorScoreExclusion >> shouldExcludeTestRelatedClasses: aBoolean [
 ]
 
 { #category : 'constants' }
-MtMeteorScoreExclusion >> testPackageNamePatterns [
-	"Case-sensitive package name patterns of test packages (* matches any run of characters)."
+MtMeteorScoreExclusion >> testPackageNameRegexes [
+	"Regular expressions a whole test package name matches (String>>#matchesRegex:, case-sensitive); the same as the glob patterns '*-Tests*' '*-Test' '*Test-*' '*Tests'."
 
-	^ #( '*-Tests*' '*-Test' '*Test-*' '*Tests' )
+	^ #( '.*-Tests.*' '.*-Test' '.*Test-.*' '.*Tests' )
 ]
 
 { #category : 'constants' }
@@ -277,10 +258,10 @@ MtMeteorScoreExclusion >> isTestClass: aClass [
 
 { #category : 'testing' }
 MtMeteorScoreExclusion >> isTestPackageName: aString [
-	"True if aString matches any of #testPackageNamePatterns, case-sensitively."
+	"True if aString as a whole matches any of #testPackageNameRegexes, case-sensitively."
 
-	^ self testPackageNamePatterns anySatisfy: [ :each |
-		  self pattern: each matches: aString ]
+	^ self testPackageNameRegexes anySatisfy: [ :each |
+		  aString matchesRegex: each ]
 ]
 
 { #category : 'testing' }

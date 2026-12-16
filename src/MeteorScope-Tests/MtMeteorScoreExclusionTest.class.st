@@ -282,11 +282,11 @@ MtMeteorScoreExclusionTest >> testShouldExcludeTestRelatedClassesDefaultsToTrue 
 ]
 
 { #category : 'tests' }
-MtMeteorScoreExclusionTest >> testTestRootNamesAndPackageNamePatterns [
+MtMeteorScoreExclusionTest >> testTestRootNamesAndPackageNameRegexes [
 	| exclusion |
 	exclusion := MtMeteorScoreExclusion new.
 	self assert: exclusion testRootNames equals: #( #TestCase #TestSuite #TestResource ).
-	self assert: exclusion testPackageNamePatterns equals: #( '*-Tests*' '*-Test' '*Test-*' '*Tests' )
+	self assert: exclusion testPackageNameRegexes equals: #( '.*-Tests.*' '.*-Test' '.*Test-.*' '.*Tests' )
 ]
 
 { #category : 'tests' }
