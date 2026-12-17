@@ -16,7 +16,8 @@ scorer classScorers.           "one MtMeteorClassScorer per class result, in the
 scorer classScorers
     reject: [ :each | each isExcludedFromScore or: [ each isExtension ] ]
     thenCollect: [ :each | each subject -> each score ].
-scorer excludesExtensions: true.   "leave the extension parts out as #extension (they are scored by default)"
+scorer shouldExcludeExtensions: true.   "leave the extension parts out as #extension (they are scored by default)"
+scorer shouldExcludeTestRelatedClasses: false.   "score test-related classes too (excluded as #testRelated by default)"
 
 meteor := MtMeteorScorer classScorerOf: PNGReadWriter.   "one class, scored within its own package"
 "MtMeteorScorer classScorerOf: ClassA in: aPackage scores ClassA within aPackage; if aPackage only extends it, its extension part;
@@ -28,19 +29,19 @@ meteor breakdown.              "{item name -> score entry} for the penalized ite
 "=> a Dictionary like {#unit -> #method. #value -> 66. #riskGrade -> #high. #points -> 18.0. #weight -> 1.0.
     #worstSelector -> #copyPixelsGray:. #worstSide -> #instance. #otherMiddleOrHighRiskMethodsCount -> 20}"
 meteor targetMethods.          "the methods the method items look at"
-meteor isExcludedFromScore.    "true for traits and FFI type classes, and for extensions when the policy excludes them (score 0, empty breakdown)"
-meteor exclusionReasons.       "e.g. #(#trait), #(#ffiType), #(#extension) or #()"
+meteor isExcludedFromScore.    "true for traits, FFI type classes and (by default) test-related classes, and for extensions when the policy excludes them (score 0, empty breakdown)"
+meteor exclusionReasons.       "e.g. #(#trait), #(#ffiType), #(#testRelated), #(#extension) or #()"
 meteor isExtension.            "true if the package only extends the class: the extension part is scored"
 meteor subject.                "the scored class"
 meteor package.                "the package the class result was collected in"
 meteor results.                "the class's MtMetricsResults; its children are the method results"
 ```
 
-`classScorers` holds every class result of the collector, the excluded ones included, so the reason for each exclusion stays visible; a class in several packages appears once per package. The class scorers share the scorer's rules and exclusion policy. They are built on first use and rebuilt after `rules:`, `exclusion:`, `excludesExtensions:` or `ffiTypeRoots:`. Passing a metaclass to `classScorerOf:` or `classScorerOf:in:` scores its instance side.
+`classScorers` holds every class result of the collector, the excluded ones included, so the reason for each exclusion stays visible; a class in several packages appears once per package. The class scorers share the scorer's rules and exclusion policy. They are built on first use and rebuilt after `rules:`, `exclusion:`, `shouldExcludeExtensions:`, `shouldExcludeTestRelatedClasses:` or `ffiTypeRoots:`. Passing a metaclass to `classScorerOf:` or `classScorerOf:in:` scores its instance side.
 
 ### Extensions
 
-For a class a package only extends, the class scorer grades the extension part, i.e. the extension methods that package adds (the children of the extended class result; their number is that children size). Only the method rules apply: the class rules are skipped, because the class result values describe the whole class, not the extension part. The method exclusion rules apply to extension methods too, and methods other packages add to a class are never scored with it. An extension of a trait or an FFI type class is excluded as a whole (`#trait` / `#ffiType`). Extension scoring is on by default; `exclusion excludesExtensions: true` excludes every extension as a whole with `#extension`. The number of extended classes is the package metric `numberOfExtendedClasses`; it is not graded.
+For a class a package only extends, the class scorer grades the extension part, i.e. the extension methods that package adds (the children of the extended class result; their number is that children size). Only the method rules apply: the class rules are skipped, because the class result values describe the whole class, not the extension part. The method exclusion rules apply to extension methods too, and methods other packages add to a class are never scored with it. An extension of a trait or an FFI type class is excluded as a whole (`#trait` / `#ffiType`), and so is (by default) an extension a test package adds (`#testRelated`). Extension scoring is on by default; `exclusion shouldExcludeExtensions: true` excludes every extension as a whole with `#extension`. The number of extended classes is the package metric `numberOfExtendedClasses`; it is not graded.
 
 ## Items, thresholds and points
 
@@ -87,17 +88,24 @@ exclusion isPrimitive: aMethod.        "#primitive: has a <primitive: ...> pragm
 exclusion isFFICall: aMethod.          "#ffiCall: sends a selector beginning with ffiCall"
 
 exclusion exclusionReasonsOfClass: ClassA.   "#(#trait), #(#ffiType) or #()"
-exclusion exclusionReasonsOfClass: ClassA in: aPackage.   "the same, followed by #extension when excludesExtensions is true and aPackage only extends ClassA"
+exclusion exclusionReasonsOfClass: ClassA in: aPackage.   "the same, followed by #testRelated when shouldExcludeTestRelatedClasses is true (the default) and ClassA is test related within aPackage, then #extension when shouldExcludeExtensions is true and aPackage only extends ClassA"
 exclusion isExcludedClass: ClassA in: aPackage.   "true if there is any such reason"
 exclusion isExtension: ClassA in: aPackage.   "true if aPackage only extends ClassA"
-exclusion excludesExtensions: true.   "exclude extension parts as a whole (default false: they are scored with the method rules)"
+exclusion shouldExcludeExtensions: true.   "exclude extension parts as a whole (default false: they are scored with the method rules)"
+exclusion isTestRelated: ClassA in: aPackage.   "#testRelated: a test class, a class of a test package, or a class collected within a test package"
+exclusion isTestClass: ClassA.         "subclass of TestCase, TestSuite or TestResource (testRootNames; the roots themselves are not)"
+exclusion isTestPackageName: 'Foo-Tests'.   "true: matches one of testPackageNameRegexes as a whole, case-sensitively"
+exclusion shouldExcludeTestRelatedClasses: false.   "score test-related classes (default true: excluded as #testRelated)"
 exclusion isFFIType: ClassA.           "#ffiType: subclass of ExternalStructure or FFIEnumeration (see ffiTypeRoots / ffiTypeRoots:)"
 exclusion isSharedPool: ClassA.        "subclass of SharedPool: only its class-side state is exempt, so it is not an exclusion reason"
 
 scorer exclusion: exclusion.           "use it for every class scorer; scorer ffiTypeRoots: { ... } changes the roots"
 ```
 
-An excluded method is left out of method-level scoring only; it still counts toward its class's `numberOfMethods` / `numberOfClassMethods`. An excluded class is left out of scoring as a whole. A third class-level reason, `#extension`, applies to a class the package only extends (the class belongs to another package), but only when `excludesExtensions` is true; by default the extension part is scored with the method rules (see [Extensions](#extensions)). Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
+An excluded method is left out of method-level scoring only; it still counts toward its class's `numberOfMethods` / `numberOfClassMethods`. An excluded class is left out of scoring as a whole. Two more class-level reasons depend on the package the class is collected in, and come in this order after `#trait` / `#ffiType`:
+
+- `#testRelated` (when `shouldExcludeTestRelatedClasses` is true, the default): the class is a subclass of `TestCase`, `TestSuite` or `TestResource` (the roots themselves are not; they are looked up by name, so images without SUnit work), or the name of the class's own package or of the package it is collected in matches one of `'*-Tests*'`, `'*-Test'`, `'*Test-*'`, `'*Tests'` (`testPackageNameRegexes` holds them as the regular expressions `'.*-Tests.*'` `'.*-Test'` `'.*Test-.*'` `'.*Tests'`, matched with `matchesRegex:`, case-sensitively, so `Foo-tests` does not match; package tags are not looked at). Test code is written flat rather than factored, and fixtures add data methods, so it would be noise in the score. The extensions a test package adds to other classes are test related too. A non-test class in a package named like a test package is excluded as well; such false positives are accepted for now.
+- `#extension` applies to a class the package only extends (the class belongs to another package), but only when `shouldExcludeExtensions` is true; by default the extension part is scored with the method rules (see [Extensions](#extensions)). Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
 
 ## Reports: MtMeteorScoreReporter and MtMeteorScope
 
@@ -108,7 +116,7 @@ An excluded method is left out of method-level scoring only; it still counts tow
 (MtMeteorScope packageNameMatches: 'Soil*') reportCsvTo: 'soil-meteor.csv'.
 
 scope := MtMeteorScope packages: { aPackage }.   "or on: aMeteorScorer"
-scope scorer excludesExtensions: true.            "the facade is for the defaults; configure through scope scorer"
+scope scorer shouldExcludeExtensions: true.       "the facade is for the defaults; configure through scope scorer"
 reporter := scope reporter.                        "an MtMeteorScoreReporter on scope scorer, created once and kept"
 "or: reporter := MtMeteorScoreReporter on: (MtMeteorScorer packageNameMatches: 'Soil*')"
 (reporter worst: 20) reportJson.
@@ -128,7 +136,7 @@ Filters (each answers a new reporter, so they chain; they combine with AND whate
 - `topPercent: p`: scores at or above P(100 - p) of the whole population. Ties are all kept, so the list can be longer than p%.
 - A class scoring 0 is never listed, whatever the filters.
 
-Classes are sorted by score descending, then class name, then package name; `rank` is the 1-based position. A class a package extends is listed as its extension part (`isExtension` true), so a class can appear once per package. Excluded classes (traits, FFI type classes, `#extension` when extensions are excluded) are not listed; they go to `excluded` with their reasons.
+Classes are sorted by score descending, then class name, then package name; `rank` is the 1-based position. A class a package extends is listed as its extension part (`isExtension` true), so a class can appear once per package. Excluded classes (traits, FFI type classes, `#testRelated` by default, `#extension` when extensions are excluded) are not listed; they go to `excluded` with their reasons.
 
 ### Summary
 

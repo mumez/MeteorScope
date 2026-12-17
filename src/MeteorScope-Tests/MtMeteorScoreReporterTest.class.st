@@ -1,7 +1,7 @@
 "
 I verify MtMeteorScoreReporter: the order of #classScorers (score descending, then class name, then package name) and the ranks, the filters #minScore:, #worst, #worst: and #topPercent: (combined with AND, answered as copies, zero scores never listed), the percentile method taken from simulate.py, #summary, #asDictionary, #reportJson, #reportCsv and the file output.
 
-I score the MeteorScope-Tests-ReporterFixture package with the default rules. Its class results score (ascending) 0 0 0 1 3 4 9 9.5 10 12 12 21:
+I score the MeteorScope-Tests-ReporterFixture package with the default rules. It is a test package, so #scorer sets shouldExcludeTestRelatedClasses: false (otherwise every class would be excluded as #testRelated). Its class results score (ascending) 0 0 0 1 3 4 9 9.5 10 12 12 21:
 - MtMeteorScoreReporterFixtureAlpha 21, Bravo 12, Charlie 12 (class side), Delta 10, Echo 9.5, the extension part of MtMeteorScoreReporterFixtureExtensionTarget 9, Hotel 4, Foxtrot 3, Golf 1, ZeroA / ZeroB / ZeroC 0
 - MtMeteorScoreReporterFixtureTrait is excluded (#trait)
 So the summary is classCount 12, zeroScoreRatio 0.25, p50 9.0, p90 12.0, p95 21.0, p99 21.0, max 21.0, minScoreCount 4 and excludedCount 1. The fixture classes are looked up by name, because the fixture package is loaded after this one.
@@ -68,7 +68,18 @@ MtMeteorScoreReporterTest >> ruleNamed: aSymbol of: aScorer [
 
 { #category : 'private' }
 MtMeteorScoreReporterTest >> scorer [
-	^ MtMeteorScorer packages: { self fixturePackage }
+	"The fixture package is a test package, so its classes are scored with shouldExcludeTestRelatedClasses: false."
+
+	^ (MtMeteorScorer packages: { self fixturePackage })
+		  shouldExcludeTestRelatedClasses: false;
+		  yourself
+]
+
+{ #category : 'private' }
+MtMeteorScoreReporterTest >> scoredExclusion [
+	^ MtMeteorScoreExclusion new
+		  shouldExcludeTestRelatedClasses: false;
+		  yourself
 ]
 
 { #category : 'tests' }
@@ -288,8 +299,12 @@ MtMeteorScoreReporterTest >> testPackageNameBreaksTiesOfTheSameClass [
 
 	| target own extension reporter |
 	target := self fixtureClass: 'ExtensionTarget'.
-	own := MtMeteorScorer classScorerOf: target.
-	extension := MtMeteorScorer classScorerOf: target in: self fixturePackage.
+	own := (MtMeteorScorer classScorerOf: target)
+		       exclusion: self scoredExclusion;
+		       yourself.
+	extension := (MtMeteorScorer classScorerOf: target in: self fixturePackage)
+		             exclusion: self scoredExclusion;
+		             yourself.
 	reporter := self reporter.
 	self assert: (reporter scoreOf: own) equals: 9.0.
 	self assert: (reporter scoreOf: extension) equals: 9.0.

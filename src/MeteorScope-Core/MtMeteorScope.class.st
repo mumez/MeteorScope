@@ -21,7 +21,8 @@ Public API and Key Messages:
 Example:
   (MtMeteorScope packageNameMatches: 'Seaside-*') reportJson.
   scope := MtMeteorScope packages: { aPackage }.
-  scope scorer excludesExtensions: true.
+  scope scorer shouldExcludeExtensions: true.
+  scope scorer shouldExcludeTestRelatedClasses: false.  ""score test classes too (excluded as #testRelated by default)""
   (scope reporter worst: 20) reportCsvTo: 'worst.csv'.
 
 Internal Representation:

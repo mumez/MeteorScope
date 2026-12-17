@@ -1,7 +1,7 @@
 "
 I verify MtMeteorScope, the facade for the default meteor score workflow: its instance creation extensions from MeteorScope-Scorer (#packageNameMatches:, #packages:, #on:), #scorer and #scorer:, and the report extensions from MeteorScope-Reporter (#reporter, #reportJson, #reportJsonTo:, #reportCsv, #reportCsvTo:), which use one MtMeteorScoreReporter with the default filters, kept until #scorer: replaces the scorer; settings changed through #scorer still show in the next report. I also check that MeteorScope-Core defines the class but none of its methods.
 
-I score the MeteorScope-Tests-ReporterFixture package (see MtMeteorScoreReporterTest): with the default filters (minScore 10) it lists MtMeteorScoreReporterFixtureAlpha (21), Bravo (12), Charlie (12) and Delta (10).
+I score the MeteorScope-Tests-ReporterFixture package (see MtMeteorScoreReporterTest), a test package, so #scope sets shouldExcludeTestRelatedClasses: false through #scorer: with the default filters (minScore 10) it lists MtMeteorScoreReporterFixtureAlpha (21), Bravo (12), Charlie (12) and Delta (10).
 "
 Class {
 	#name : 'MtMeteorScopeTest',
@@ -17,7 +17,12 @@ MtMeteorScopeTest >> fixturePackage [
 
 { #category : 'private' }
 MtMeteorScopeTest >> scope [
-	^ MtMeteorScope packages: { self fixturePackage }
+	"The fixture package is a test package, so its classes are scored with shouldExcludeTestRelatedClasses: false."
+
+	| scope |
+	scope := MtMeteorScope packages: { self fixturePackage }.
+	scope scorer shouldExcludeTestRelatedClasses: false.
+	^ scope
 ]
 
 { #category : 'tests' }
@@ -133,10 +138,18 @@ MtMeteorScopeTest >> testScorerSettingsShowInReports [
 	(scope scorer rules detect: [ :each | each name = #numberOfArguments ]) weight: 2.0.
 	parsed := STONJSON fromString: scope reportJson.
 	self assert: ((parsed at: 'classes') first at: 'score') equals: 33.0.
-	scope scorer excludesExtensions: true.
+	scope scorer shouldExcludeExtensions: true.
 	parsed := STONJSON fromString: scope reportJson.
 	excluded := (parsed at: 'excluded') detect: [ :each |
 		            (each at: 'class') = 'MtMeteorScoreReporterFixtureExtensionTarget' ].
 	self assert: (excluded at: 'reasons') asArray equals: #( 'extension' ).
 	self assert: (((parsed at: 'summary') at: 'excludedByReason') at: 'extension') equals: 1
+]
+
+{ #category : 'tests' }
+MtMeteorScopeTest >> testTestRelatedClassesAreExcludedByDefault [
+	| parsed |
+	parsed := STONJSON fromString: (MtMeteorScope packages: { self fixturePackage }) reportJson.
+	self assert: (parsed at: 'classes') isEmpty.
+	self assert: (((parsed at: 'summary') at: 'excludedByReason') at: 'testRelated') equals: 13
 ]
