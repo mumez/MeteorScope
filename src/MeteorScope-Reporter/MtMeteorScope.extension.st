@@ -22,7 +22,7 @@ MtMeteorScope >> reportJsonTo: aFileOrPath [
 
 { #category : '*MeteorScope-Reporter' }
 MtMeteorScope >> reporter [
-	"A reporter with the default filters, created once and kept, so that successive reports (e.g. JSON then CSV) share it. Settings changed through #scorer still show in the next report, since the reporter computes the scores per request. Its filter messages answer copies and leave it unchanged."
+	"A reporter with the default filters, created once and kept, so that successive reports (e.g. JSON then CSV) share it. Settings changed through #scorer still show in the next report, since the reporter builds a new report each time. Its filter messages answer copies and leave it unchanged."
 
 	^ reporter ifNil: [ reporter := MtMeteorScoreReporter on: self scorer ]
 ]

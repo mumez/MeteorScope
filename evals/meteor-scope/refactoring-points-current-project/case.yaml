@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: refactoring-points-current-project
+expected_outcome: |
+  Identifies the packages under src/ of the current repository (MeteorScope-*), scores them with MtMeteorScope, reports the classes that score highest (relaxing the default minScore of 10 if nothing reaches it), and gives concrete refactoring hints based on the source of the worst methods, without changing code.
+
+  The graders check the behaviour rather than exact scores, because the scores change whenever src/ is refactored.

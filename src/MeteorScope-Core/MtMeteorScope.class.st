@@ -9,7 +9,7 @@ Responsibility:
 
 Collaborators:
 - MtMeteorScorer: scores every class result of the collected packages
-- MtMeteorScoreReporter: sorts, filters, summarizes and writes the scores of my scorer
+- MtMeteorScoreReporter: holds the filters and builds the reports (MtMeteorScoreReport) of my scorer, written by its formatters
 
 Public API and Key Messages:
 - MtMeteorScope class >> packageNameMatches: aPattern, packages: aCollectionOfPackages - a scope over a new MtMeteorScorer (MeteorScope-Scorer)

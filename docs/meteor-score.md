@@ -107,9 +107,9 @@ An excluded method is left out of method-level scoring only; it still counts tow
 - `#testRelated` (when `shouldExcludeTestRelatedClasses` is true, the default): the class is a subclass of `TestCase`, `TestSuite` or `TestResource` (the roots themselves are not; they are looked up by name, so images without SUnit work), or the name of the class's own package or of the package it is collected in matches one of `'*-Tests*'`, `'*-Test'`, `'*Test-*'`, `'*Tests'` (`testPackageNameRegexes` holds them as the regular expressions `'.*-Tests.*'` `'.*-Test'` `'.*Test-.*'` `'.*Tests'`, matched with `matchesRegex:`, case-sensitively, so `Foo-tests` does not match; package tags are not looked at). Test code is written flat rather than factored, and fixtures add data methods, so it would be noise in the score. The extensions a test package adds to other classes are test related too. A non-test class in a package named like a test package is excluded as well; such false positives are accepted for now.
 - `#extension` applies to a class the package only extends (the class belongs to another package), but only when `shouldExcludeExtensions` is true; by default the extension part is scored with the method rules (see [Extensions](#extensions)). Table-driven methods (a large literal array plus a loop) are not excluded. The method rules also work on class-side methods.
 
-## Reports: MtMeteorScoreReporter and MtMeteorScope
+## Reports: MtMeteorScoreReporter, MtMeteorScoreReport and MtMeteorScope
 
-`MtMeteorScoreReporter` turns the class scorers of an `MtMeteorScorer` into a report: the classes worth refactoring first, sorted and ranked, with a summary of the score distribution, as a Dictionary, JSON or CSV. `MtMeteorScope` is a facade for the default workflow, meant to be called with `eval` from agent skills and hooks:
+`MtMeteorScoreReporter` holds the filters and turns the class scorers of an `MtMeteorScorer` into an `MtMeteorScoreReport`: the classes worth refactoring first, sorted and ranked, with a summary of the score distribution. A formatter writes the report as JSON (`MtMeteorScoreJsonFormatter`, which can also answer the plain Dictionary behind the JSON) or CSV (`MtMeteorScoreCsvFormatter`). `MtMeteorScope` is a facade for the default workflow, meant to be called with `eval` from agent skills and hooks:
 
 ```smalltalk
 (MtMeteorScope packageNameMatches: 'Seaside-*') reportJson.        "default filters: minScore 10"
@@ -121,15 +121,23 @@ reporter := scope reporter.                        "an MtMeteorScoreReporter on 
 "or: reporter := MtMeteorScoreReporter on: (MtMeteorScorer packageNameMatches: 'Soil*')"
 (reporter worst: 20) reportJson.
 reporter worst reportJsonTo: '/tmp/worst.json'.   "String path or FileReference; UTF-8, overwrites"
+(reporter worst: 20) reportSimpleJson.             "compact, without rules and excluded; also reportSimpleJsonTo:"
 (reporter topPercent: 5) reportCsv.
-(reporter minScore: 0) classScorers.               "every class scoring above 0, sorted"
-reporter summary.                                  "classCount, zeroScoreRatio, p50..p99, max, minScoreCount, excluded..."
-reporter asDictionary.
+report := (reporter minScore: 0) buildReport.      "a new MtMeteorScoreReport"
+report classScorers.                               "every class scoring above 0, sorted"
+report scoreOf: report classScorers first.         "also breakdownOf:, isExtension:, exclusionReasonsOf:"
+report summary.                                    "classCount, zeroScoreRatio, p50..p99, max, minScoreCount, excluded..."
+report jsonFormatter dictionary.                   "the report as OrderedDictionaries, before JSON"
+report jsonFormatter beSimple dictionary.          "the same without rules and excluded"
+report csvFormatter writeTo: '/tmp/all.csv'.
+report jsonFormatter format.                       "the report's formatters: jsonFormatter, csvFormatter"
 ```
+
+Each `buildReport` (and so each `reportJson`, `reportCsv`, ...) computes a new report, recording every class scorer once with the scorer's current rules, so a rule changed in place (`weight:`) shows in the next report. A report is a snapshot: it keeps the scores, breakdowns, exclusion reasons and copies of the rules it was built with, so every format written from one report agrees with every other: `report := reporter buildReport. report csvFormatter format. report jsonFormatter format`.
 
 ### Filters and ordering
 
-Filters (each answers a new reporter, so they chain; they combine with AND whatever order they are sent in):
+Filters (each answers a new reporter, so they chain; the report applies them with AND whatever order they are sent in):
 
 - `minScore: n`: list scores >= n. Always on, 10 by default; `minScore: 0` turns it off.
 - `worst: n`: at most the first n classes. `worst` alone is `worst: 20`.
@@ -140,13 +148,13 @@ Classes are sorted by score descending, then class name, then package name; `ran
 
 ### Summary
 
-The summary covers every class result that is not excluded (zero scores included), whatever the filters: `classCount`, `zeroScoreRatio`, `p50`, `p90`, `p95`, `p99`, `max`, `minScoreCount` (scores >= minScore), `excludedCount` and `excludedByReason`. Percentiles follow the survey script `simulate.py`: over the n scores sorted ascending, P(p) is the element at 0-based index floor(p * n / 100), clamped to n - 1 (not the textbook nearest rank: on 1..100, P50 is 51). With no classes, the ratio, the percentiles and `max` are `null`.
+The summary (`report summary`) covers every class result that is not excluded (zero scores included), whatever the filters: `classCount`, `zeroScoreRatio`, `p50`, `p90`, `p95`, `p99`, `max`, `minScoreCount` (scores >= minScore), `excludedCount` and `excludedByReason`. Percentiles follow the survey script `simulate.py`: over the n scores sorted ascending, P(p) is the element at 0-based index floor(p * n / 100), clamped to n - 1 (not the textbook nearest rank: on 1..100, P50 is 51). With no classes, the ratio, the percentiles and `max` are `nil` (`null` in JSON). The report's summary holds the raw values; the JSON rounds them.
 
 ### JSON and CSV
 
-JSON (`reportJson` = `STONJSON toStringPretty: reporter asDictionary`) has the keys `target` (`packages`), `filters` (`minScore`, `worst`, `topPercent`), `rules` (`name`, `unit`, `thresholds`, `weight`), `summary`, `classes` (`rank`, `class`, `package`, `isExtension`, `score`, `breakdown`: rule name -> the entry's `asDictionary`, only the items with points > 0) and `excluded` (`class`, `package`, `reasons`). Symbols are written as strings.
+JSON (`reportJson` = `reporter buildReport jsonFormatter format` = `STONJSON toStringPretty:` of the formatter's `dictionary`) has the keys `target` (`packages`), `filters` (`minScore`, `worst`, `topPercent`), `rules` (`name`, `unit`, `thresholds`, `weight`), `summary`, `classes` (`rank`, `class`, `package`, `isExtension`, `score`, `breakdown`: rule name -> the entry's `asDictionary`, only the items with points > 0) and `excluded` (`class`, `package`, `reasons`). Symbols are written as strings. The simple form (`reportSimpleJson`, `reportSimpleJsonTo:`, or a formatter sent `beSimple`) leaves out `rules` and `excluded`, keeps the other keys in the same order and is written compact (no indentation or line breaks; the full form is pretty-printed); it is meant for coding agents, since the rules are usually the defaults and the summary already counts the excluded classes by reason.
 
-CSV (`reportCsv`) has a header line, then one line per listed class: `rank,class,package,isExtension,score` followed by the points of each of the scorer's rules in the `MtMeteorScorer defaultRules` order (rules that are not default rules come last, in the scorer's order), `0.0` when the rule did not penalize the class. Fields are comma-separated and quoted as in RFC 4180, lines end with LF, booleans are `true` / `false`.
+CSV (`reportCsv` = `reporter buildReport csvFormatter format`) has a header line, then one line per listed class: `rank,class,package,isExtension,score` followed by the points of each of the scorer's rules in the `MtMeteorScorer defaultRules` order (rules that are not default rules come last, in the scorer's order), `0.0` when the rule did not penalize the class. Fields are comma-separated and quoted as in RFC 4180, lines end with LF, booleans are `true` / `false`.
 
-Scores, points, percentiles and `max` are rounded to one decimal in the output; filtering and statistics use the raw scores.
+Scores, points, percentiles and `max` are rounded to one decimal in the output; filtering and statistics use the raw scores. `reportJsonTo:` / `reportCsvTo:` (or a formatter's `writeTo:`) write UTF-8 to a temporary sibling file that then replaces an existing file, so a failed write leaves the old report in place; a directory is refused.
 
