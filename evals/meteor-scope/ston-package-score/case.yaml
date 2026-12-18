@@ -2,3 +2,5 @@ schema_version: "1.1"
 name: ston-package-score
 expected_outcome: |
   Runs MtMeteorScope on the STON packages in the image and reports the summary (class count, zero-score share, percentiles, excluded test classes) and the ranked classes STONReader (11.5) and STONWriter (10.5) with their breakdown items and worst methods.
+
+  The figures in graders/ were observed on 2026-12-18 in a Pharo 14.0 image with the STON packages that ship with it (STON-Core, STON-Extensions, STON-Tests); update them if the image changes.

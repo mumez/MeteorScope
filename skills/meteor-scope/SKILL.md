@@ -41,21 +41,22 @@ Test-related classes (TestCase subclasses and packages named like `*-Tests`) are
 
 ## 3. Get the report
 
-Use this expression. It drops the `rules` (always the defaults) and the `excluded` list (can be hundreds of entries for a big library; the summary already counts them by reason) and prints compact JSON to keep the output small:
+Use this expression. It drops the `rules` (the defaults unless the user changed them; if they did, read them with the rules expression in step 5) and the `excluded` list (can be hundreds of entries for a big library; the summary already counts them by reason) and prints compact JSON to keep the output small:
 
 ```smalltalk
-| d |
-d := ((MtMeteorScope packageNameMatches: 'Teapot*') reporter worst: 20) asDictionary.
+| reporter d |
+reporter := (MtMeteorScope packageNameMatches: 'Teapot*') reporter.
+d := (reporter worst: 20) asDictionary.
 d removeKey: 'rules'; removeKey: 'excluded'.
 STONJSON toString: d
 ```
 
 What comes back:
 
-- `summary`: over every scored class, whatever the filters: `classCount`, `zeroScoreRatio`, `p50`/`p90`/`p95`/`p99`, `max`, `minScoreCount` (classes ≥ 10), `excludedCount`, `excludedByReason`.
+- `summary`: over every scored class, whatever the filters: `classCount`, `zeroScoreRatio`, `p50`/`p90`/`p95`/`p99`, `max`, `minScoreCount` (classes ≥ the reporter's `minScore`, 10 by default), `excludedCount`, `excludedByReason`.
 - `classes`: the listed classes, worst first, each with `rank`, `class`, `package`, `isExtension`, `score` and a `breakdown` of the items that cost points: `value`, `riskGrade` (low 1 pt / middle 3 / high 9, +3 per doubling beyond high), `points`, and for method items `worstSelector`, `worstSide` (`instance` / `class`) and `otherMiddleOrHighRiskMethodsCount` (how many more methods share the problem; each adds 0.5, capped at 9).
 
-The default filter lists only classes scoring **10 or more**. If `classes` is empty, that is a good result, not an error; to still show the relatively weakest spots, rerun with `(reporter minScore: 1) worst: 10` and present them as "minor".
+The default filter lists only classes scoring **10 or more**. If `classes` is empty, that is a good result, not an error; to still show the relatively weakest spots, rerun the same expression with `d := ((reporter minScore: 1) worst: 10) asDictionary` (or, in a fresh `eval`, `(((MtMeteorScope packageNameMatches: 'Teapot*') reporter minScore: 1) worst: 10) asDictionary`) and present them as "minor". That relaxed summary's `minScoreCount` counts classes ≥ 1, so take the number of classes ≥ 10 from the default-filter summary.
 
 The filters (`minScore:`, `worst:`, `topPercent:`) answer a *new* reporter and leave the receiver unchanged, so chain them in one expression; `scope reporter minScore: 0. scope reportJson` silently keeps the default of 10. The same goes for any re-run expression you show the user.
 
@@ -68,7 +69,7 @@ A class that a package only *extends* appears with `isExtension: true`, scored o
 Reference distribution, from the calibration corpus (Pharo plus Soil, Seaside, Toplo, Bloc; about 11,000 classes): two thirds of classes score 0; P75 = 1, P90 = 4, **P95 = 9**, P99 = 22.5, max 62 (`String`). About 2–5% of a typical code base scores ≥ 10. So:
 
 - 0: nothing stands out. 1–9: a minor item or two. ≥ 10: worth a look (roughly the worst 5%). ≥ 20: among the worst ~1%.
-- For a library-quality question, compare the summary with that baseline: a `zeroScoreRatio` above ~0.65 and a share of ≥ 10 classes (`minScoreCount / classCount`) under ~5% is typical-or-better; well above that means complexity is concentrated or widespread. Point out whether the penalties come from a few classes or are spread out.
+- For a library-quality question, compare the summary with that baseline: a `zeroScoreRatio` above ~0.65 and a share of ≥ 10 classes (`minScoreCount / classCount` of the default-filter summary) under ~5% is typical-or-better; well above that means complexity is concentrated or widespread. Point out whether the penalties come from a few classes or are spread out.
 - The score flags *where to look*, not bugs. A parser or a protocol state machine is legitimately branchy; say so when the code shows it.
 
 ## 5. Look at the worst methods and give concrete hints
@@ -107,7 +108,7 @@ When `otherMiddleOrHighRiskMethodsCount` is large, say the problem is spread thr
 
 Answer in the user's language. Keep it scannable:
 
-1. **Target and summary**: which packages were measured, `classCount`, share of zero-score classes, P95 / max, number of classes ≥ 10, excluded counts by reason, and a one-line verdict against the reference distribution.
+1. **Target and summary**: which packages were measured, `classCount`, share of zero-score classes, P95 / max, number of classes ≥ 10 (from the default-filter summary), excluded counts by reason, and a one-line verdict against the reference distribution.
 2. **Ranked table**: rank, class (mark extensions), package, score, and the main items as `item value (points)`, e.g. `nestingDepth 5 (3.5) in #writeObject:`.
 3. **Refactoring hints** for the top classes, based on the source you read: per class, 2–3 bullets naming the method, the move, and the points it would remove. Weigh each hint by its evidence: a middle or high risk grade, a large overflow, many `otherMiddleOrHighRiskMethodsCount`, or a class at or above 10 is a strong finding; a single low-grade item just over a threshold is a weak one. For strong findings, quote the offending part of the method in a ```smalltalk code block (the nested branch, the long stretch, the argument list; a few lines, not the whole method), so the problem stands out without opening the browser, and present the move as a recommendation, not as optional: well-founded hints lose their point when hedged. For weak findings, a sentence in prose is enough, without a code block, and calling the move optional is fine; quoting every minor spot blurs the focus on the ones that matter. When a flagged spot is fine as it is (a facade's size, a constructor's arguments, a parser's branches), say so and why.
 4. **Suggested order**: when two or more moves are worth making, end with a short numbered order of work (strongest findings and biggest point drops first, cheap safe changes before design-level splits) and the expression to re-run the report afterwards. Spots you judged fine stay in the hints, not in the order. When nothing is worth changing, say so instead of an order.

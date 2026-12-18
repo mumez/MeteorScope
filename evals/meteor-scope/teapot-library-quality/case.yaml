@@ -2,3 +2,5 @@ schema_version: "1.1"
 name: teapot-library-quality
 expected_outcome: |
   Scores the Teapot-Core package with MtMeteorScope, notes that no class reaches the default threshold of 10 (max score 2), compares the summary with a typical code base, and judges the library as low in complexity, optionally listing the few minor classes.
+
+  The figures in graders/ were observed on 2026-12-18 in a Pharo 14.0 image with Teapot-Core loaded and no Teapot test package; update them if the image changes.
