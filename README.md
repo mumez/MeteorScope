@@ -69,7 +69,7 @@ The JSON also holds the `target` packages, the `filters` and `rules` in effect, 
 
 ### Reports
 
-`scope reporter` answers an `MtMeteorScoreReporter`, created once and kept. Its filters each answer a new reporter, so they chain, and combine with AND. `buildReport` computes a new `MtMeteorScoreReport` on each send,, a snapshot of the scores that the formatters write:
+`scope reporter` answers an `MtMeteorScoreReporter`, created once and kept. Its filters each answer a new reporter, so they chain, and combine with AND. `buildReport` computes a new `MtMeteorScoreReport` on each send, a snapshot of the scores that the formatters write:
 
 ```smalltalk
 scope := MtMeteorScope packageNameMatches: 'Soil*'.

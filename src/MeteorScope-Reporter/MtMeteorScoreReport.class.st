@@ -19,7 +19,7 @@ Public API and Key Messages:
 - MtMeteorScoreReport class >> reporter: aReporter records: aCollectionOfRecords - a report of the records with the filters of aReporter (keep aReporter unchanged afterwards; MtMeteorScoreReporter >> #buildReport passes a copy)
 - #classScorers - the listed MtMeteorClassScorers in rank order
 - #excludedClassScorers - the excluded class scorers, sorted by class name then package name
-- #scoreOf: aClassScorer, #breakdownOf: aClassScorer, #isExtension: aClassScorer, #exclusionReasonsOf: aClassScorer - the facts of a class scorer I hold (listed, unlisted or excluded); a class scorer I do not hold signals an Error
+- #scoreOf: aClassScorer, #breakdownOf: aClassScorer, #isExtension: aClassScorer, #exclusionReasonsOf: aClassScorer - the facts of a class scorer I hold (listed, unlisted or excluded); a class scorer I do not hold signals an Error. The breakdowns, reasons and rules I answer are copies, so changing them does not change me
 - #packages - the target packages; #rules - copies of the rules; #minScore, #worstCount, #topPercent - the filters (nil when not set)
 - #summary - an OrderedDictionary with String keys (raw values; nil when there is no class)
 - #jsonFormatter, #csvFormatter - a new MtMeteorScoreJsonFormatter (full) / MtMeteorScoreCsvFormatter on me
@@ -61,7 +61,9 @@ MtMeteorScoreReport class >> reporter: aReporter records: aCollectionOfRecords [
 
 { #category : 'accessing' }
 MtMeteorScoreReport >> breakdownOf: aClassScorer [
-	^ (self recordOf: aClassScorer) breakdown
+	"A copy, so that changing it does not change me (the entries themselves are immutable)."
+
+	^ (self recordOf: aClassScorer) breakdown copy
 ]
 
 { #category : 'accessing' }
@@ -104,7 +106,9 @@ MtMeteorScoreReport >> excludedRecords [
 
 { #category : 'accessing' }
 MtMeteorScoreReport >> exclusionReasonsOf: aClassScorer [
-	^ (self recordOf: aClassScorer) exclusionReasons
+	"A copy, so that changing it does not change me."
+
+	^ (self recordOf: aClassScorer) exclusionReasons copy
 ]
 
 { #category : 'testing' }
@@ -160,7 +164,9 @@ MtMeteorScoreReport >> recordOf: aClassScorer [
 
 { #category : 'accessing' }
 MtMeteorScoreReport >> rules [
-	^ rules
+	"Copies of the rules I was built with, so that reweighting one does not change me."
+
+	^ rules collect: [ :each | each copy ]
 ]
 
 { #category : 'accessing' }

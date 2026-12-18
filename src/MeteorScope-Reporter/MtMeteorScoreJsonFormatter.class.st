@@ -87,7 +87,7 @@ MtMeteorScoreJsonFormatter >> entryDictionary: anEntry [
 	source := anEntry asDictionary.
 	keys := #( #unit #value #riskGrade #points #weight #worstSelector #worstSide #otherMiddleOrHighRiskMethodsCount ) select: [ :each |
 		        source includesKey: each ].
-	keys := keys , ((source keys reject: [ :each | keys includes: each ]) asArray sorted: [ :a :b | a asString <= b asString ]).
+	keys := keys , ((source keys reject: [ :each | keys includes: each ]) asArray sorted: [ :a :b | a asString < b asString ]).
 	plain := OrderedDictionary new.
 	keys do: [ :key |
 		| value |

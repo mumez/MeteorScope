@@ -191,6 +191,28 @@ MtMeteorScoreReporterTest >> testReportIsASnapshot [
 ]
 
 { #category : 'tests' }
+MtMeteorScoreReporterTest >> testReportIsNotChangedThroughItsAccessors [
+	"The rules, breakdowns and exclusion reasons a report answers are copies, so changing them does not break the snapshot."
+
+	| report alpha trait json |
+	report := (self reporter minScore: 0) buildReport.
+	(self ruleNamed: #numberOfArguments of: report) weight: 0.
+	report rules at: 1 put: nil.
+	alpha := self classScorerNamed: 'Alpha' in: report.
+	(report breakdownOf: alpha) removeKey: #numberOfArguments.
+	trait := report excludedClassScorers first.
+	(report exclusionReasonsOf: trait) at: 1 put: #changed.
+	self assert: (self ruleNamed: #numberOfArguments of: report) weight equals: 1.0.
+	self assert: report rules first name equals: #totalMethods.
+	self assert: ((report breakdownOf: alpha) includesKey: #numberOfArguments).
+	self assert: (report scoreOf: alpha) equals: 21.
+	self assert: (report exclusionReasonsOf: trait) asArray equals: #( #trait ).
+	json := report jsonFormatter dictionary.
+	self assert: (((json at: 'rules') detect: [ :each | (each at: 'name') = 'numberOfArguments' ]) at: 'weight') equals: 1.0.
+	self assert: ((self classRowNamed: 'Alpha' in: json) at: 'score') equals: 21.0
+]
+
+{ #category : 'tests' }
 MtMeteorScoreReporterTest >> testReportJsonAndCsvUseTheFormatters [
 	| reporter |
 	reporter := self reporter.
