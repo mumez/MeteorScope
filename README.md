@@ -60,26 +60,29 @@ The JSON also holds the `target` packages, the `filters` and `rules` in effect, 
 | `BaselineOfMeteorScope` | Metacello baseline; defines the `Core`, `Scorer`, `Reporter`, `Tests`, `all`, and `default` (= `Core` + `Scorer` + `Reporter`) groups |
 | `MeteorScope-Core` | The metrics implementation, plus the `MtMeteorScope` facade class (its methods are extensions from `MeteorScope-Scorer` and `MeteorScope-Reporter`) |
 | `MeteorScope-Scorer` | The meteor score (`MtMeteorScorer`, `MtMeteorClassScorer`, the exclusion policy, the rules and score entries), built on `MtMetricsCollector` |
-| `MeteorScope-Reporter` | The meteor score report (`MtMeteorScoreReporter`: ordering, filters, summary, JSON / CSV) and the report methods of `MtMeteorScope` |
+| `MeteorScope-Reporter` | The meteor score report (`MtMeteorScoreReporter`: filters; `MtMeteorScoreReport`: ordering, ranks, summary; `MtMeteorScoreJsonFormatter` / `MtMeteorScoreCsvFormatter`: JSON / CSV) and the report methods of `MtMeteorScope` |
 | `MeteorScope-Tests` | SUnit tests and fixtures |
 | `MeteorScope-Tests-PackageFixture` | Fixture package measured by `MtPackageMetricsTest` and `MtMetricsCollectorTest` |
-| `MeteorScope-Tests-ReporterFixture` | Fixture package scored by `MtMeteorScoreReporterTest` and `MtMeteorScopeTest` |
+| `MeteorScope-Tests-ReporterFixture` | Fixture package scored by the report tests (`MtMeteorScoreReporterTest`, `MtMeteorScoreJsonFormatterTest`, `MtMeteorScoreCsvFormatterTest`) and `MtMeteorScopeTest` |
 
 ## Detailed usage
 
 ### Reports
 
-`scope reporter` answers an `MtMeteorScoreReporter`, created once and kept. Its filters each answer a new reporter, so they chain, and combine with AND:
+`scope reporter` answers an `MtMeteorScoreReporter`, created once and kept. Its filters each answer a new reporter, so they chain, and combine with AND. `buildReport` computes a new `MtMeteorScoreReport` on each send, a snapshot of the scores that the formatters write:
 
 ```smalltalk
 scope := MtMeteorScope packageNameMatches: 'Soil*'.
 reporter := scope reporter.
 (reporter worst: 20) reportJson.                   "at most the first 20 classes"
 reporter worst reportJsonTo: '/tmp/worst.json'.    "worst = worst: 20; String path or FileReference"
+(reporter worst: 20) reportSimpleJson.             "compact JSON without rules and excluded (for agents)"
 (reporter topPercent: 5) reportCsv.                "scores at or above P95 of the whole population"
-(reporter minScore: 0) classScorers.               "every class scoring above 0, sorted"
-reporter summary.                                  "classCount, zeroScoreRatio, p50..p99, max, minScoreCount, excluded..."
-reporter asDictionary.                             "the report as OrderedDictionaries, before JSON"
+report := (reporter minScore: 0) buildReport.     "an MtMeteorScoreReport"
+report classScorers.                               "every class scoring above 0, sorted"
+report summary.                                    "classCount, zeroScoreRatio, p50..p99, max, minScoreCount, excluded..."
+report jsonFormatter dictionary.                   "the report as OrderedDictionaries, before JSON"
+report csvFormatter format.                        "the same report as CSV"
 ```
 
 ### Scoring one class
