@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-The refactoring hints are presented as the answer, not labeled as optional
+The hint for the strongest finding (the middle-risk items of MtMeteorScoreReporter) is presented as a recommendation, not labeled optional; only weak, low-grade moves may be called optional

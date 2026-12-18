@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-The refactoring hints quote part of a flagged method's source in a smalltalk code block
+The strongest finding (a middle or high risk item) is illustrated with a smalltalk code block quoting the offending part of the method, and low-grade minor spots are not each given their own code block
