@@ -41,14 +41,10 @@ Test-related classes (TestCase subclasses and packages named like `*-Tests`) are
 
 ## 3. Get the report
 
-Use this expression. It drops the `rules` (the defaults unless the user changed them; if they did, read them with the rules expression in step 5) and the `excluded` list (can be hundreds of entries for a big library; the summary already counts them by reason) and prints compact JSON to keep the output small:
+Use this expression. `reportSimpleJson` leaves out the `rules` (the defaults unless the user changed them; if they did, read them with the rules expression in step 5) and the `excluded` list (can be hundreds of entries for a big library; the summary already counts them by reason), and answers compact JSON to keep the output small:
 
 ```smalltalk
-| reporter d |
-reporter := (MtMeteorScope packageNameMatches: 'Teapot*') reporter.
-d := (reporter worst: 20) asDictionary.
-d removeKey: 'rules'; removeKey: 'excluded'.
-STONJSON toString: d
+((MtMeteorScope packageNameMatches: 'Teapot*') reporter worst: 20) reportSimpleJson
 ```
 
 What comes back:
@@ -56,11 +52,20 @@ What comes back:
 - `summary`: over every scored class, whatever the filters: `classCount`, `zeroScoreRatio`, `p50`/`p90`/`p95`/`p99`, `max`, `minScoreCount` (classes ≥ the reporter's `minScore`, 10 by default), `excludedCount`, `excludedByReason`.
 - `classes`: the listed classes, worst first, each with `rank`, `class`, `package`, `isExtension`, `score` and a `breakdown` of the items that cost points: `value`, `riskGrade` (low 1 pt / middle 3 / high 9, +3 per doubling beyond high), `points`, and for method items `worstSelector`, `worstSide` (`instance` / `class`) and `otherMiddleOrHighRiskMethodsCount` (how many more methods share the problem; each adds 0.5, capped at 9).
 
-The default filter lists only classes scoring **10 or more**. If `classes` is empty, that is a good result, not an error; to still show the relatively weakest spots, rerun the same expression with `d := ((reporter minScore: 1) worst: 10) asDictionary` (or, in a fresh `eval`, `(((MtMeteorScope packageNameMatches: 'Teapot*') reporter minScore: 1) worst: 10) asDictionary`) and present them as "minor". That relaxed summary's `minScoreCount` counts classes ≥ 1, so take the number of classes ≥ 10 from the default-filter summary.
+The default filter lists only classes scoring **10 or more**. If `classes` is empty, that is a good result, not an error; to still show the relatively weakest spots, rerun it as `(((MtMeteorScope packageNameMatches: 'Teapot*') reporter minScore: 1) worst: 10) reportSimpleJson` and present them as "minor". That relaxed summary's `minScoreCount` counts classes ≥ 1, so take the number of classes ≥ 10 from the default-filter summary.
 
-The filters (`minScore:`, `worst:`, `topPercent:`) answer a *new* reporter and leave the receiver unchanged, so chain them in one expression; `scope reporter minScore: 0. scope reportJson` silently keeps the default of 10. The same goes for any re-run expression you show the user.
+The filters (`minScore:`, `worst:`, `topPercent:`) answer a *new* reporter and leave the receiver unchanged, so wrap each filtered reporter in parentheses before sending the next message, as above. A cascade such as `... reporter worst: 20; reportSimpleJson` silently keeps the defaults: the `;` sends `reportSimpleJson` to the unfiltered reporter. The same goes for any re-run expression you show the user.
 
-Other forms when the user asks for them: `reportJson` (the full pretty JSON), `reportCsvTo: '/path/file.csv'` / `reportJsonTo:` (write a file; String path), `topPercent: 5`, `minScore: n`. Settings go through `scope scorer` (e.g. `shouldExcludeTestRelatedClasses: false` to score tests too, `shouldExcludeExtensions: true`). For one class: `(MtMeteorScorer classScorerOf: SomeClass) breakdown`.
+Other forms when the user asks for them, in place of `reportSimpleJson` or `worst: 20` in the same expression: `reportJson` (the full pretty JSON), `reportCsvTo: '/path/file.csv'` / `reportJsonTo:` (write a file; String path), `topPercent: 5`, `minScore: n`. Scoring settings go through the scope's scorer, so they need the scope in a variable within the same `eval`:
+
+```smalltalk
+| scope |
+scope := MtMeteorScope packageNameMatches: 'Teapot*'.
+scope scorer shouldExcludeTestRelatedClasses: false.   "score tests too; or shouldExcludeExtensions: true"
+(scope reporter worst: 20) reportSimpleJson
+```
+
+For one class: `(MtMeteorScorer classScorerOf: SomeClass) breakdown`.
 
 A class that a package only *extends* appears with `isExtension: true`, scored only on the methods that package adds; say so when you list it, since its class-level size is someone else's.
 
@@ -100,7 +105,7 @@ Thresholds (low / middle / high; a value at or above one earns that grade) and t
 | `numberOfIfTrueIfFalse` | 3 / 4 / 6 | Polymorphism (class per case), a dispatch dictionary, or double dispatch for type tests |
 | `numInheritedVariables` | 3 / 5 / 8 | Access inherited state through superclass methods instead of the variables directly |
 
-These are the defaults; if the user changed the rules, read them with `(scope scorer rules collect: [ :r | r name -> r thresholds ]) printString`.
+These are the defaults (`MtMeteorScorer defaultRules`), which a fresh `eval` always uses. If the expression changed the rules (e.g. `scope scorer rules` with `weight:`), read them in that same expression with `(scope scorer rules collect: [ :r | r name -> r thresholds ]) printString`, or use `reportJson`, whose `rules` lists them.
 
 When `otherMiddleOrHighRiskMethodsCount` is large, say the problem is spread through the class (a design-level issue), not local to the worst method.
 
