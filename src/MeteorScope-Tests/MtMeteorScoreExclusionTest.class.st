@@ -1,5 +1,7 @@
 "
-I verify MtMeteorScoreExclusion, the meteor score exclusion policy: the class-level rules (traits, FFI type classes with default or custom roots, metaclass normalization, extensions within a package and the #excludesExtensions switch), the SharedPool test behind the classSideState exemption, and the method-level rules (literal-only, no statements, primitive, FFI call) with their reasons, on both the instance side and the class side, using the MtScoreExclusionFixture* classes.
+I verify MtMeteorScoreExclusion, the meteor score exclusion policy: the class-level rules (traits, FFI type classes with default or custom roots, metaclass normalization, extensions within a package and the #shouldExcludeExtensions switch, test-related classes and extensions by test packages with the #shouldExcludeTestRelatedClasses switch), the SharedPool test behind the classSideState exemption, and the method-level rules (literal-only, no statements, primitive, FFI call) with their reasons, on both the instance side and the class side, using the MtScoreExclusionFixture* classes.
+
+The fixtures live in test packages (MeteorScope-Tests, MeteorScope-Tests-PackageFixture), so the tests of the other class-level rules within a package use #exclusion or #exclusionWithFixtureRoot, which do not exclude test-related classes. Classes outside test packages (OrderedCollection, MtMeteorScoreExclusion, ClassTestCase from SUnit-Core) serve as negative cases and as a TestCase subclass outside a test package.
 "
 Class {
 	#name : 'MtMeteorScoreExclusionTest',
@@ -9,8 +11,17 @@ Class {
 }
 
 { #category : 'private' }
-MtMeteorScoreExclusionTest >> exclusionWithFixtureRoot [
+MtMeteorScoreExclusionTest >> exclusion [
+	"An exclusion policy that scores test-related classes, so that the fixtures of the test packages can show the other rules."
+
 	^ MtMeteorScoreExclusion new
+		  shouldExcludeTestRelatedClasses: false;
+		  yourself
+]
+
+{ #category : 'private' }
+MtMeteorScoreExclusionTest >> exclusionWithFixtureRoot [
+	^ self exclusion
 		  ffiTypeRoots: { MtScoreExclusionFixtureFFIRoot };
 		  yourself
 ]
@@ -174,11 +185,11 @@ MtMeteorScoreExclusionTest >> testMethodNotExcluded [
 ]
 
 { #category : 'tests' }
-MtMeteorScoreExclusionTest >> testExcludesExtensionsDefaultsToFalse [
-	self deny: MtMeteorScoreExclusion new excludesExtensions.
+MtMeteorScoreExclusionTest >> testShouldExcludeExtensionsDefaultsToFalse [
+	self deny: MtMeteorScoreExclusion new shouldExcludeExtensions.
 	self assert: (MtMeteorScoreExclusion new
-			 excludesExtensions: true;
-			 excludesExtensions)
+			 shouldExcludeExtensions: true;
+			 shouldExcludeExtensions)
 ]
 
 { #category : 'tests' }
@@ -196,7 +207,7 @@ MtMeteorScoreExclusionTest >> testIsExtensionIn [
 { #category : 'tests' }
 MtMeteorScoreExclusionTest >> testExclusionReasonsOfClassInPackage [
 	| exclusion fixturePackage |
-	exclusion := MtMeteorScoreExclusion new.
+	exclusion := self exclusion.
 	fixturePackage := MtPackageMetricsFixtureA package.
 	self assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureExtensionTargetA in: fixturePackage) isEmpty.
 	self assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureA in: fixturePackage) isEmpty.
@@ -207,10 +218,10 @@ MtMeteorScoreExclusionTest >> testExclusionReasonsOfClassInPackage [
 ]
 
 { #category : 'tests' }
-MtMeteorScoreExclusionTest >> testExclusionReasonsOfClassInPackageWhenExcludesExtensions [
+MtMeteorScoreExclusionTest >> testExclusionReasonsOfClassInPackageWhenShouldExcludeExtensions [
 	| exclusion fixturePackage |
-	exclusion := MtMeteorScoreExclusion new
-		             excludesExtensions: true;
+	exclusion := self exclusion
+		             shouldExcludeExtensions: true;
 		             yourself.
 	fixturePackage := MtPackageMetricsFixtureA package.
 	self
@@ -222,10 +233,10 @@ MtMeteorScoreExclusionTest >> testExclusionReasonsOfClassInPackageWhenExcludesEx
 ]
 
 { #category : 'tests' }
-MtMeteorScoreExclusionTest >> testExclusionReasonsOfNonExtensionWhenExcludesExtensions [
+MtMeteorScoreExclusionTest >> testExclusionReasonsOfNonExtensionWhenShouldExcludeExtensions [
 	| exclusion fixturePackage |
-	exclusion := MtMeteorScoreExclusion new
-		             excludesExtensions: true;
+	exclusion := self exclusion
+		             shouldExcludeExtensions: true;
 		             yourself.
 	fixturePackage := MtPackageMetricsFixtureA package.
 	self assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureA in: fixturePackage) isEmpty.
@@ -246,7 +257,7 @@ MtMeteorScoreExclusionTest >> testIsExcludedClassInPackage [
 	self assert: (exclusion isExcludedClass: MtScoreExclusionFixtureFFIType class in: fixturePackage).
 	self deny: (exclusion isExcludedClass: MtPackageMetricsFixtureA in: fixturePackage).
 	self deny: (exclusion isExcludedClass: MtPackageMetricsFixtureExtensionTargetA in: fixturePackage).
-	exclusion excludesExtensions: true.
+	exclusion shouldExcludeExtensions: true.
 	self assert: (exclusion isExcludedClass: MtPackageMetricsFixtureExtensionTargetA in: fixturePackage).
 	self deny: (exclusion isExcludedClass: MtPackageMetricsFixtureA in: fixturePackage)
 ]
@@ -260,4 +271,142 @@ MtMeteorScoreExclusionTest >> testIsExcludedMethod [
 	self deny: (exclusion isExcludedMethod: (self method: #notExcluded)).
 	self assert: (exclusion isExcludedMethod: (self classSideMethod: #classLiteralString)).
 	self deny: (exclusion isExcludedMethod: (self classSideMethod: #classNotExcluded))
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testShouldExcludeTestRelatedClassesDefaultsToTrue [
+	self assert: MtMeteorScoreExclusion new shouldExcludeTestRelatedClasses.
+	self deny: (MtMeteorScoreExclusion new
+			 shouldExcludeTestRelatedClasses: false;
+			 shouldExcludeTestRelatedClasses)
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testTestRootNamesAndPackageNameRegexes [
+	| exclusion |
+	exclusion := MtMeteorScoreExclusion new.
+	self assert: exclusion testRootNames equals: #( #TestCase #TestSuite #TestResource ).
+	self assert: exclusion testPackageNameRegexes equals: #( '.*-Tests.*' '.*-Test' '.*Test-.*' '.*Tests' )
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testIsTestClass [
+	| exclusion |
+	exclusion := MtMeteorScoreExclusion new.
+	self assert: (exclusion isTestClass: ClassTestCase).
+	self assert: (exclusion isTestClass: ClassTestCase class).
+	self assert: (exclusion isTestClass: self class).
+	self deny: (exclusion isTestClass: TestCase) description: 'a root itself is not a test class'.
+	self deny: (exclusion isTestClass: TestSuite).
+	self deny: (exclusion isTestClass: TestResource).
+	self deny: (exclusion isTestClass: OrderedCollection).
+	self deny: (exclusion isTestClass: MtMeteorScoreFixture)
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testIsTestPackageName [
+	| exclusion |
+	exclusion := MtMeteorScoreExclusion new.
+	#( 'MeteorScope-Tests' 'MeteorScope-Tests-PackageFixture' 'Foo-Test' 'FooTest-Core' 'FooTests' 'Foo-Tests-Bar' ) do: [ :each |
+		self assert: (exclusion isTestPackageName: each) description: each ].
+	#( 'MeteorScope-Scorer' 'Foo-tests' 'Foo-test' 'Footest-Core' 'Footests' 'Foo-Testing' 'TestFoo' 'Collections-Sequenceable' ) do: [ :each |
+		self deny: (exclusion isTestPackageName: each) description: each ]
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testIsTestRelatedIn [
+	| exclusion scorerPackage |
+	exclusion := MtMeteorScoreExclusion new.
+	scorerPackage := MtMeteorScoreExclusion package.
+	self assert: (exclusion isTestRelated: ClassTestCase in: ClassTestCase package) description: 'a TestCase subclass outside a test package'.
+	self assert: (exclusion isTestRelated: ClassTestCase class in: ClassTestCase package).
+	self assert: (exclusion isTestRelated: MtMeteorScoreFixture in: MtMeteorScoreFixture package) description: 'a class of a test package'.
+	self assert: (exclusion isTestRelated: MtMeteorScoreFixture class in: MtMeteorScoreFixture package).
+	self assert: (exclusion isTestRelated: MtPackageMetricsFixtureExtensionTargetA in: MtPackageMetricsFixtureA package).
+	self deny: (exclusion isTestRelated: MtMeteorScoreExclusion in: scorerPackage).
+	self deny: (exclusion isTestRelated: MtMeteorScoreExclusion class in: scorerPackage).
+	self deny: (exclusion isTestRelated: OrderedCollection in: OrderedCollection package).
+	self deny: (exclusion isTestRelated: TestCase in: TestCase package) description: 'the root itself, in SUnit-Core'
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testExclusionReasonsOfTestCaseSubclass [
+	| exclusion |
+	exclusion := MtMeteorScoreExclusion new.
+	self assert: (exclusion exclusionReasonsOfClass: ClassTestCase in: ClassTestCase package) equals: #( #testRelated ).
+	self assert: (exclusion exclusionReasonsOfClass: ClassTestCase class in: ClassTestCase package) equals: #( #testRelated ).
+	self assert: (exclusion exclusionReasonsOfClass: self class in: self class package) equals: #( #testRelated ).
+	self assert: (exclusion exclusionReasonsOfClass: self class class in: self class package) equals: #( #testRelated ).
+	self assert: (exclusion isExcludedClass: ClassTestCase in: ClassTestCase package)
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testExclusionReasonsOfClassInTestPackage [
+	| exclusion |
+	exclusion := MtMeteorScoreExclusion new.
+	self assert: (exclusion exclusionReasonsOfClass: MtMeteorScoreFixture in: MtMeteorScoreFixture package) equals: #( #testRelated ).
+	self assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureA in: MtPackageMetricsFixtureA package) equals: #( #testRelated ).
+	self assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureA class in: MtPackageMetricsFixtureA package) equals: #( #testRelated ).
+	self assert: (exclusion isExcludedClass: MtMeteorScoreFixture in: MtMeteorScoreFixture package).
+	self assert: (exclusion exclusionReasonsOfClass: MtMeteorScoreExclusion in: MtMeteorScoreExclusion package) isEmpty.
+	self assert: (exclusion exclusionReasonsOfClass: OrderedCollection in: OrderedCollection package) isEmpty.
+	self deny: (exclusion isExcludedClass: OrderedCollection in: OrderedCollection package)
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testExclusionReasonsOfExtensionByTestPackage [
+	"MeteorScope-Tests-PackageFixture, a test package, only extends MtPackageMetricsFixtureExtensionTargetA; its extension part is test related because the scored package's name matches, which also holds for a class outside test packages such as OrderedCollection."
+
+	| exclusion fixturePackage |
+	exclusion := MtMeteorScoreExclusion new.
+	fixturePackage := MtPackageMetricsFixtureA package.
+	self
+		assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureExtensionTargetA in: fixturePackage)
+		equals: #( #testRelated ).
+	self
+		assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureExtensionTargetA class in: fixturePackage)
+		equals: #( #testRelated ).
+	self assert: (exclusion isTestRelated: OrderedCollection in: fixturePackage) description: 'judged by the scored package name too'.
+	self assert: (exclusion exclusionReasonsOfClass: OrderedCollection in: fixturePackage) equals: #( #testRelated )
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testTestRelatedClassesAreNotExcludedWhenDisabled [
+	| exclusion |
+	exclusion := MtMeteorScoreExclusion new
+		             shouldExcludeTestRelatedClasses: false;
+		             yourself.
+	self assert: (exclusion exclusionReasonsOfClass: ClassTestCase in: ClassTestCase package) isEmpty.
+	self assert: (exclusion exclusionReasonsOfClass: MtMeteorScoreFixture in: MtMeteorScoreFixture package) isEmpty.
+	self assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureExtensionTargetA in: MtPackageMetricsFixtureA package) isEmpty.
+	self deny: (exclusion isExcludedClass: MtMeteorScoreFixture in: MtMeteorScoreFixture package).
+	self assert: (exclusion exclusionReasonsOfClass: MtMeteorScoreFixtureTrait in: MtMeteorScoreFixtureTrait package) equals: #( #trait ).
+	self assert: (exclusion isTestRelated: MtMeteorScoreFixture in: MtMeteorScoreFixture package) description: 'the predicate does not depend on the setting'
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testExclusionReasonsOrderWithTestRelatedAndExtension [
+	| exclusion fixturePackage |
+	exclusion := MtMeteorScoreExclusion new
+		             shouldExcludeExtensions: true;
+		             yourself.
+	fixturePackage := MtPackageMetricsFixtureA package.
+	self
+		assert: (exclusion exclusionReasonsOfClass: MtPackageMetricsFixtureExtensionTargetA in: fixturePackage)
+		equals: #( #testRelated #extension ).
+	self
+		assert: (exclusion exclusionReasonsOfClass: MtMeteorScoreFixtureTrait in: MtMeteorScoreFixtureTrait package)
+		equals: #( #trait #testRelated )
+]
+
+{ #category : 'tests' }
+MtMeteorScoreExclusionTest >> testExclusionReasonsOrderWithFFITypeAndTestRelated [
+	| exclusion |
+	exclusion := self exclusionWithFixtureRoot
+		             shouldExcludeTestRelatedClasses: true;
+		             shouldExcludeExtensions: true;
+		             yourself.
+	self
+		assert: (exclusion exclusionReasonsOfClass: MtScoreExclusionFixtureFFIType in: MtPackageMetricsFixtureA package)
+		equals: #( #ffiType #testRelated )
 ]

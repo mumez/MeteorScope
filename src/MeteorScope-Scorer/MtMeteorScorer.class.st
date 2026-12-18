@@ -3,9 +3,9 @@ I compute the meteor score of every class of a group of packages. The meteor sco
 
 Responsibility:
 - Collect the packages to score, given as a name pattern (#packageNameMatches:), a collection of packages (#packages:), or an MtMetricsCollector that has already collected them (#collector:)
-- Answer one MtMeteorClassScorer per class result of the collector (#classScorers), including the excluded ones (traits, FFI type classes, and extensions when my exclusion policy excludes them), so that the reason for each exclusion stays visible. For a class a package only extends, the class scorer grades the extension part, the extension methods that package adds, with the method rules only
+- Answer one MtMeteorClassScorer per class result of the collector (#classScorers), including the excluded ones (traits, FFI type classes, test-related classes unless my exclusion policy scores them, and extensions when it excludes them), so that the reason for each exclusion stays visible. For a class a package only extends, the class scorer grades the extension part, the extension methods that package adds, with the method rules only
 - Score a single class within a given package (#classScorerOf:in:) or within its own package (#classScorerOf:)
-- Hold the rules (the default rules unless set) and the exclusion policy (MtMeteorScoreExclusion) handed to every class scorer; changing either (including #excludesExtensions: and #ffiTypeRoots:) drops the class scorers built so far
+- Hold the rules (the default rules unless set) and the exclusion policy (MtMeteorScoreExclusion) handed to every class scorer; changing either (including #shouldExcludeExtensions:, #shouldExcludeTestRelatedClasses: and #ffiTypeRoots:) drops the class scorers built so far
 - Build the default rules and the rule factories
 
 Collaborators:
@@ -22,15 +22,17 @@ Public API and Key Messages:
 - MtMeteorScorer class >> classScorerOf: aClass - the same within the class's own package
 - MtMeteorScorer class >> defaultRules - a fresh Array of the default rules (thresholds decided in the 2026-12 survey, every weight 1.0)
 - MtMeteorScorer class >> classRule:selectors:thresholds:, classRule:selectors:thresholds:exemptsSharedPools:, methodRule:selectors:thresholds: - rule factories
-- #classScorers - an Array of MtMeteorClassScorer, one per class result, in the collector's order (packages sorted by name, then classes sorted by name); a class in several packages appears once per package (once for its defining package and once for each package extending it, since extensions are scored by default). Built on first use and kept until #rules:, #exclusion:, #excludesExtensions: or #ffiTypeRoots: is sent
+- #classScorers - an Array of MtMeteorClassScorer, one per class result, in the collector's order (packages sorted by name, then classes sorted by name); a class in several packages appears once per package (once for its defining package and once for each package extending it, since extensions are scored by default). Built on first use and kept until #rules:, #exclusion:, #shouldExcludeExtensions:, #shouldExcludeTestRelatedClasses: or #ffiTypeRoots: is sent
 - #collector - the MtMetricsCollector holding the results
 - #rules / #rules: - the rules applied (the default rules unless set); change a rule's #weight: to reweight an item
 - #exclusion / #exclusion: - the exclusion policy (a new MtMeteorScoreExclusion unless set)
-- #excludesExtensions: aBoolean - forwarded to the exclusion policy; true leaves the extension parts out as #extension
+- #shouldExcludeExtensions: aBoolean - forwarded to the exclusion policy; true leaves the extension parts out as #extension
+- #shouldExcludeTestRelatedClasses: aBoolean - forwarded to the exclusion policy; true (the default) leaves test-related classes out as #testRelated (TestCase / TestSuite / TestResource subclasses, classes of test packages and extensions by test packages), false scores them
 - #ffiTypeRoots: aCollection - forwarded to the exclusion policy, to choose which classes count as FFI type roots
 
 Example:
   scorer := MtMeteorScorer packageNameMatches: 'Soil*'.
+  ""test-related classes (e.g. those of Soil-Tests) are excluded as #testRelated by default; send shouldExcludeTestRelatedClasses: false to score them""
   ""a class appears once per package that defines or extends it, so rank the whole classes only""
   scorer classScorers
     reject: [ :each | each isExcludedFromScore or: [ each isExtension ] ]
@@ -173,8 +175,14 @@ MtMeteorScorer >> exclusion: aScoreExclusion [
 ]
 
 { #category : 'accessing' }
-MtMeteorScorer >> excludesExtensions: aBoolean [
-	self exclusion excludesExtensions: aBoolean.
+MtMeteorScorer >> shouldExcludeExtensions: aBoolean [
+	self exclusion shouldExcludeExtensions: aBoolean.
+	self resetClassScorers
+]
+
+{ #category : 'accessing' }
+MtMeteorScorer >> shouldExcludeTestRelatedClasses: aBoolean [
+	self exclusion shouldExcludeTestRelatedClasses: aBoolean.
 	self resetClassScorers
 ]
 
