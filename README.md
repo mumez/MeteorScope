@@ -19,7 +19,7 @@ Requires Pharo 12 or later (developed and tested on Pharo 14.0; not yet verified
 ```smalltalk
 Metacello new
 	baseline: 'MeteorScope';
-	repository: 'github://mumez/MeteorScope/src';
+	repository: 'github://mumez/MeteorScope:main/src';
 	load.
 ```
 
