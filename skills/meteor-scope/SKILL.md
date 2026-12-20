@@ -1,6 +1,6 @@
 ---
 name: meteor-scope
-description: Measures Pharo/Smalltalk code quality with MeteorScope's Meteor Score (a per-class penalty score: 0 = nothing stands out, higher = better place to start refactoring) by evaluating MtMeteorScope in the connected Pharo image through the smalltalk-interop MCP `eval` tool, then explains the ranked classes and gives concrete refactoring hints from the worst methods' source. Use it whenever the user asks for the Meteor Score / MeteorScope report of a package or a group of packages, asks where to refactor or what smells in the Pharo packages they are developing, or wants to judge the quality, maintainability or complexity of an existing Smalltalk library with metrics, even if they don't say "MeteorScope", e.g. "aggregate the MeteorScore of package X", "is there anything worth refactoring?", "measure the quality of the XXX library with MeteorScope", "which classes in Seaside are the most complex?".
+description: Measures Pharo/Smalltalk code quality with MeteorScope's Meteor Score (a per-class penalty score; 0 = nothing stands out, higher = better place to start refactoring) by evaluating MtMeteorScope in the connected Pharo image through the smalltalk-interop MCP `eval` tool, then explains the ranked classes and gives concrete refactoring hints from the worst methods' source. Use it whenever the user asks for the Meteor Score / MeteorScope report of a package or a group of packages, asks where to refactor or what smells in the Pharo packages they are developing, or wants to judge the quality, maintainability or complexity of an existing Smalltalk library with metrics, even if they don't say "MeteorScope", e.g. "aggregate the MeteorScore of package X", "is there anything worth refactoring?", "measure the quality of the XXX library with MeteorScope", "which classes in Seaside are the most complex?".
 ---
 
 # MeteorScope
@@ -15,14 +15,19 @@ All work happens inside the running Pharo image via the smalltalk-interop MCP to
 Smalltalk globals includesKey: #MtMeteorScope
 ```
 
-If `false`, show the user this load expression and run it with `eval` only after they confirm (it fetches from GitHub and changes the image):
+If `false`, MeteorScope has to be loaded. Loading fetches from GitHub and changes the image, so before loading ask the user to confirm, saying what will be loaded (the repository `github://mumez/MeteorScope:main/src`, its default group: Core, Scorer, Reporter, all this skill needs) and how (the tool call below, or the load expression itself on the `eval` path). If the request already allows loading ("install it if it's missing"), that counts as the confirmation: say in one line what you are loading and go ahead in the same turn.
+
+- **If the smalltalk-interop `install_project` tool is available** (the simpler way), call it with `project_name: "MeteorScope"` and `repository_url: "github://mumez/MeteorScope:main/src"`, leaving out `load_groups` (so it loads the default group) and `force`.
+- **Otherwise**, run this load expression with `eval`:
 
 ```smalltalk
 Metacello new
 	baseline: 'MeteorScope';
-	repository: 'github://mumez/MeteorScope/src';
+	repository: 'github://mumez/MeteorScope:main/src';
 	load.
 ```
+
+(A bare `load` loads the default group too.) After any load attempt, whether it succeeded, failed or timed out (a slow fetch can time out while the load goes on in the image), re-run the check above in a new `eval`: the check decides, not the load's reply. If it answers `true`, go on to step 2. If it still answers `false`, show the user the load's error and stop. `force` (it overwrites conflicting or locally modified packages in the image) or the other load path are for the user to choose, so offer them as options and do not try them on your own.
 
 If `eval` itself fails (no connection), say so and stop; the `st-init` / `pharo-dev-spaces` skills cover connecting to an image.
 

@@ -11,6 +11,7 @@ MeteorScope combines package, class and method metrics into one penalty score pe
 - **Exclusion policy**: traits, FFI type classes, test-related classes (TestCase / TestSuite / TestResource subclasses and the classes of test packages such as `*-Tests`), and literal-only, empty, primitive and FFI-call methods are not penalized; classes a package only extends are scored on the methods it adds.
 - **Reports**: ranked lists filtered by minimum score, worst N and top percent, a summary of the score distribution, as a Dictionary, JSON or CSV.
 - **One-line facade**, `MtMeteorScope`, meant to be called with `eval` from agent skills and hooks.
+- **Coding agent skill** (`meteor-scope`): ask your coding agent "where should I refactor?" and it measures the packages, ranks the classes and points out where to start, with concrete hints from the worst methods' source. You get refactoring starting points backed by measured data without reading or analyzing the metrics yourself. See [Coding agent skill](#coding-agent-skill).
 
 ## Installation
 
@@ -19,7 +20,7 @@ Requires Pharo 12 or later (developed and tested on Pharo 14.0; not yet verified
 ```smalltalk
 Metacello new
 	baseline: 'MeteorScope';
-	repository: 'github://mumez/MeteorScope/src';
+	repository: 'github://mumez/MeteorScope:main/src';
 	load.
 ```
 
@@ -52,6 +53,29 @@ Score every package whose name matches a pattern and get the classes to look at 
 ```
 
 The JSON also holds the `target` packages, the `filters` and `rules` in effect, a `summary` of the score distribution (`classCount`, `zeroScoreRatio`, `p50`...`p99`, `max`, ...) and the `excluded` classes with their reasons. The CSV has one line per listed class with its score and the points of each item. The formats are described in [docs/meteor-score.md](docs/meteor-score.md#json-and-csv).
+
+## Coding agent skill
+
+[`skills/meteor-scope/`](skills/meteor-scope/SKILL.md) is an [Agent Skill](https://docs.claude.com/en/docs/claude-code/skills) that lets a coding agent run MeteorScope for you. You do not need to evaluate or analyze the metrics yourself: just ask the agent, e.g. "Is there anything worth refactoring in the Soil packages?" or "Which classes in Seaside are the most complex?". The skill then
+
+1. checks that MeteorScope is loaded in the connected Pharo image (and offers to load it if not),
+2. decides the target packages from your request,
+3. gets the Meteor Score report with `MtMeteorScope`,
+4. reads the scores in the context of the score distribution,
+5. looks at the source of the worst methods and answers with the classes to start refactoring from, the reasons backed by the measured values, and concrete refactoring hints.
+
+The skill is read-only: it reports and advises, and changes code only if you ask for it afterwards.
+
+It talks to the image through the `eval` (and `get_method_source`) tools of the [smalltalk-interop](https://github.com/mumez/smalltalk-dev-plugin) MCP server, so the agent must be connected to a running Pharo image.
+
+Install it with the [GitHub CLI](https://cli.github.com/) (`gh skill`):
+
+```bash
+gh skill install mumez/MeteorScope                                   # project scope, choose the agent interactively
+gh skill install mumez/MeteorScope --agent claude-code --scope user  # Claude Code, user scope
+```
+
+`gh skill update` picks up later versions of the skill.
 
 ## Package structure
 
