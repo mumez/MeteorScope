@@ -2,6 +2,16 @@
 
 AI-ready Pharo code metrics tool for detecting refactoring points.
 
+## Why MeteorScope?
+
+### The problem
+
+AI coding agents deliver features fast, but the quality of the code base as a whole tends to slip. Each task aims only at making its feature work, so branches and methods keep piling up in existing code, and nobody stops to tidy them.
+
+### The solution
+
+MeteorScope makes code quality visible across the whole code base with objective metrics. Run one [Agent Skill](#coding-agent-skill) and it goes from measurement to a concrete answer: which classes to refactor, in what order, and why. Make it a regular step in your AI workflow, and you can keep shipping features while keeping the code healthy.
+
 MeteorScope combines package, class and method metrics into one penalty score per class, the **Meteor Score**: 0 when nothing stands out, higher the more problems pile up. Classes with the highest scores are where to start refactoring, for people and coding agents alike.
 
 ## Features
